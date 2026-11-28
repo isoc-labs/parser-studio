@@ -20,9 +20,11 @@ const system={srcip:'10.1.10.2',dstip:'10.1.10.1',logdesc:'Admin login successfu
 
 describe('a source named as its official Stellar field in a sample of several record families',()=>{
   it('is approved although some record families do not carry it',()=>{
-    for(const target of ['srcport','dstport','url','proto'])
+    for(const target of ['srcport','dstport','proto'])
       expect(candidate(target,traffic,web,system),target).toMatchObject({source:target,confidence:'HIGH',safeForBulk:true});
-    expect(candidate('url',traffic,web,system)).toMatchObject({observed:1,total:3});
+    expect(candidate('srcport',traffic,web,system)).toMatchObject({observed:2,total:3});
+    // 2026-11-28 (independent audit of 6eba603, F-01): url left the list (below); the web record keeps it under its own name.
+    expect(candidate('url',traffic,web,system)).toBeUndefined();
   });
 
   it('is approved inside a container as well (generic.kv.dstport)',()=>{
@@ -167,10 +169,16 @@ describe('what the sparse rule must not approve',()=>{
       for(const target of ['srcip','dstip','srcport','dstport'])review(target,nested,system);
     }
   });
-  it('a field called url whose value is not a URL',()=>{
-    review('url',{url:'http://example.com/a'},{url:'category-db-2026.11'},system);
-    for(const value of ['update-server-list','10','Malicious Websites'])review('url',{url:value},system);
-    expect(candidate('url',{url:'http://example.com/a'},{url:'/index.html'},system)).toMatchObject({confidence:'HIGH'});
+  // 2026-11-28 (independent audit of 6eba603, F-01): the earlier rule approved a field called url when its values looked like a URL
+  // (a scheme or a leading slash). That is a guess about the text, not a check of a domain: RFC 3986 also allows
+  // a relative reference without a slash, and a vendor writes a category or a list name under the same key. The
+  // policy does not list url; whatever the field holds, it is not proposed.
+  it('a field called url, whatever it holds',()=>{
+    expect(candidate('url',{url:'http://example.com/a'},{url:'category-db-2026.11'},system)).toBeUndefined();
+    for(const value of ['update-server-list','10','Malicious Websites','not-a-url-1'])
+      expect(candidate('url',{url:value},system),value).toBeUndefined();
+    expect(candidate('url',{url:'http://example.com/a'},{url:'/index.html'},system)).toBeUndefined();
+    expect(candidate('url',{url:'https://a.example/x'},{url:'https://b.example/y'})).toBeUndefined();
   });
 });
 

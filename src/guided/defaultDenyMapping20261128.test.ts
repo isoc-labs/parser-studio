@@ -9,14 +9,21 @@ import backendPolicy from '../../backend/semantic-policy.v1.json';
 // Owner decision 2026-11-28: automatic mapping is default deny. An official field is proposed from a name only
 // when the shared policy lists it with the dictionary definition and a basis, and only from a source that stands
 // for the record itself. A matching name, alias, type or range is not a reason by itself.
-const approved=Object.keys(policy.autoApprovedTargets);
+// 2026-11-28 (independent audit of 6eba603, F-01): the list below is the owner contract, written here. It was read from the policy file
+// until then, so a field added to the policy was expected by this test as well, and the sample values were "values
+// its own protections accept": the test could not see a field that is approved on its name and data type alone.
+const approved=['srcip','dstip','srcport','dstport','proto','proto_name','action','timestamp'];
 const proposals=(format:string|undefined,rows:Record<string,unknown>[])=>suggestNormalizationCandidatesFromSuite(
   {events:rows.map(fields=>({fields,...(format?{effectiveFormat:format}:{})}))} as unknown as SuiteResult,[])
   .map(candidate=>[candidate.source,candidate.target,candidate.confidence]);
-// Values of the documented type; for a listed field, values its own protections accept.
+// Values of the documented type. For the closed vocabularies, members of the vocabulary; for the five fields that
+// left the list, well-formed values of their kind (RFC 3986 URL, IEEE 802 MAC address, IEEE 802.1Q VLAN ID): even
+// a well-formed value is not approved, because nothing in the record says the name means the dictionary field.
 const SAMPLES:Readonly<Record<string,readonly unknown[]>>={
   action:['allow','deny','block'],proto_name:['tcp','udp','tcp'],proto:[6,17,6],
-  url:['https://a.example/x','https://b.example/y','/z'],
+  url:['https://a.example/x','https://b.example/y','https://c.example/z'],
+  srcmac:['00:1b:44:11:3a:b7','00:1b:44:11:3a:b8','00:1b:44:11:3a:b9'],vlan:[10,20,4094],
+  username:['alice','bob','carol'],'rule.name':['allow-web','deny-all','allow-dns'],
 };
 const BY_TYPE:Readonly<Record<FieldType,readonly unknown[]>>={
   string:['alpha','beta','gamma'],integer:[12,23,34],number:[12.5,23.5,34.5],boolean:[true,false,true],
@@ -37,6 +44,7 @@ describe('default-deny automatic mapping, 2026-11-28',()=>{
       if(found.length)proposed.push(entry.name);
     }
     expect(proposed.sort()).toEqual([...approved].sort());
+    expect(Object.keys(policy.autoApprovedTargets).sort()).toEqual([...approved].sort());
   });
   it('does not take a name inside an object of the record for a field of the record',()=>{
     const nested:Record<string,unknown>[][]=[

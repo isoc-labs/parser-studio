@@ -935,19 +935,6 @@ export default function AutoParser({
              </div>}
              <small>{currentMultiPass.redaction.unassessedVisibleOccurrences} other visible source occurrence{currentMultiPass.redaction.unassessedVisibleOccurrences===1?'':'s'} remain unassessed · Source extraction preserved · Hidden-value reconstruction OFF</small>
            </div>}
-           {currentMultiPass.dictionary&&<div className="stellar-dictionary-review" aria-label="Stellar field name suggestions">
-             <strong>Suggested Stellar Cyber field names · {currentMultiPass.dictionary.mapped.length} found · {currentMultiPass.dictionary.unmappedCount} kept unchanged
-               <HelpTip label="Suggested Stellar field names"
-                 text="This compares field names with Stellar Cyber's published metadata list. A suggestion changes only the destination name; the original source value is preserved."/></strong>
-             <p>Only documented field names or known standard aliases are shown here. Fields without a safe match stay unchanged for later review.</p>
-             <div className="stellar-dictionary-grid">{currentMultiPass.dictionary.mapped.map((item,i)=><span key={i}>
-               <b>{item.sourcePath}</b> → {item.targetField} <small>{item.documentedType}</small>
-             </span>)}</div>
-             {!!currentMultiPass.dictionary.issues.length&&<small>{currentMultiPass.dictionary.issues.join(' · ')}</small>}
-             <details className="beginner-technical-details"><summary>Technical field-list evidence</summary>
-               <small>{currentMultiPass.dictionary.dictionaryRevision} · source values preserved · live target not tested</small>
-             </details>
-           </div>}
            {currentMultiPassHighlights?.ok&&<div className="stellar-source-map" aria-label="Highlighted source values">
              {currentMultiPassHighlights.segments.map((segment,i)=>segment.kind==='plain'?
                <span key={i}>{segment.text}</span>:

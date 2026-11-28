@@ -113,11 +113,13 @@ describe('official-catalog normalization candidates',()=>{
       tactic:'Execution',technique:'PowerShell',techniqueId:'T1059.001',
       action:'Detection',
     },[]);
-    // Default deny, 2026-11-28: of these names only the time and the user name are listed fields. The host, the
-    // host address, the process, its parent, the command line and the hash keep their own names (the policy
-    // records why hostname, hostip, process_name, parent_proc_name and command were left out).
+    // Default deny, 2026-11-28: of these names only the time is a listed field. The host, the host address, the
+    // process, its parent, the command line and the hash keep their own names (the policy records why hostname,
+    // hostip, process_name, parent_proc_name and command were left out). 2026-11-28 (independent audit of 6eba603, F-01): the
+    // user name as well - it was approved on its name and the string type alone ("CORP\\jsmith" here, any text
+    // elsewhere).
     expect(suggestions.map(item=>[item.source,item.target,item.confidence])).toEqual([
-      ['timestamp','timestamp','HIGH'],['userName','username','HIGH']]);
+      ['timestamp','timestamp','HIGH']]);
     // EDR event family and detection state are not Stellar ML event_type or enforcement action.
     expect(suggestions.some(item=>['eventType','action'].includes(item.source))).toBe(false);
     // The vendor's own severity number (80 here) keeps its name: its scale is the vendor's, not shown to be Stellar's.

@@ -52,8 +52,10 @@ test('Juniper RFC5424 novice flow maps IPs and explicit numeric source/destinati
   expect(get('source-address')).toMatchObject({target:'srcip'});
   expect(get('destination-address')).toMatchObject({target:'dstip'});
   expect(get('protocol-id')).toMatchObject({target:'proto'});
-  expect(get('policy-name')).toMatchObject({target:'rule.name'});
-  for(const key of ['source-address','destination-address','source-port','destination-port','protocol-id','policy-name']){
+  // Final closure 2026-11-28 (independent audit of 6eba603, F-01): the policy name is free text and stays a vendor field (it was rule.name).
+  expect(get('policy-name')).toMatchObject({target:'policy-name'});
+  expect(get('policy-name')?.className).toContain('custom');
+  for(const key of ['source-address','destination-address','source-port','destination-port','protocol-id']){
     expect(get(key)?.className).toContain('verified');
   }
   expect(get('source-port')).toMatchObject({target:'srcport'});

@@ -23,19 +23,21 @@ interface Meta{expect:'PARSE'|'ASSISTED';oracle:Oracle[]}
  * review; a lower number is a lost mapping, such as the automatic mappings that read nothing for CEF lines.
  * Default deny (owner decision 2026-11-28): the automatic journey no longer writes hostname (the Syslog header
  * host of four samples) nor a member of an object of the record (Suricata alert.action); the events keep those
- * values under their own names, which the "lost" check below still requires. The four lower numbers are that. */
+ * values under their own names, which the "lost" check below still requires. The four lower numbers are that.
+ * 2026-11-28 (independent audit of 6eba603, F-01): url, username and rule.name left the list (free text, no check tells a right value
+ * from a wrong one). Three samples map fewer meanings; their values are still required by the "lost" check. */
 const READING:Record<string,[string,number]>={
   h_checkpoint_logexporter:['generic',6],
   h_cloudtrail_line:['json',2],
-  h_fortigate_mixed:['generic',11],    // srcport, dstport, url: official names present in some record families only
-  h_fortigate_webfilter:['generic',12],
+  h_fortigate_mixed:['generic',10],    // srcport, dstport: official names present in some record families only; was 11 with url
+  h_fortigate_webfilter:['generic',10], // was 12 with url of both events
   h_imperva_cef:['cef',1],
   h_okta_system_log:['json',1],
   h_panos_threat_url:['generic',4],   // THREAT columns named from the documented field order (2026-11-22); was 5 with hostname
   h_panos_traffic:['generic',10],     // was 12 with hostname
   h_sonicwall_fw:['generic',0],
   h_sophos_xg_fw:['kv',8],
-  h_srx_sd_close_deny:['syslog_rfc5424',11],   // was 13 with hostname
+  h_srx_sd_close_deny:['syslog_rfc5424',10],   // was 13 with hostname, 11 with username
   h_stormshield_filter:['kv',6],
   h_suricata_rfc5424:['syslog_rfc5424',8],     // was 10 with hostname and alert.action
   h_zeek_conn_json:['json',10],        // id.orig_h/id.resp_h/id.orig_p/id.resp_p are the conn.log endpoints; proto holds the name

@@ -28,7 +28,13 @@ const examples=[
   ['action','action',{action:'block'},true],
   ['proto','proto',{proto:256},false],
   ['proto','proto',{proto:6},true],
-  ['username','username',{username:'alice'},true],
+  // The value domain of each listed field: a value of the data type that is outside the domain is not approved.
+  ['proto','proto',{proto:-1},false],
+  ['protocol','proto_name',{protocol:'tcp'},true],
+  ['protocol','proto_name',{protocol:'https'},false],
+  ['timestamp','timestamp',{timestamp:'2026-11-27T10:00:00Z'},true],
+  ['timestamp','timestamp',{timestamp:'2026-11-27 10:00:00'},false],
+  ['dst_ip','dstip',{dst_ip:'fw01.example'},false],
 ];
 const forbidden=[
   ['post_nat.source-port',{post_nat:{'source-port':4411}}],
@@ -51,6 +57,15 @@ const forbidden=[
   ['file.timestamp',{file:{timestamp:'2020-01-01T00:00:00Z'}}],
   ['alert.action',{alert:{action:'allowed'}}],
   ['generic.kv.srcip',{generic:{kv:{srcip:'203.0.113.5'}}}],
+  // 2026-11-28 (independent audit of 6eba603, F-01): no check beyond the data type, so not approved from the name (username was HIGH here).
+  ['username',{username:'alice'}],
+  ['srcmac',{srcmac:'not-a-mac-1'}],
+  ['srcmac',{srcmac:'02:00:00:00:00:01'}],
+  ['vlan',{vlan:5001}],
+  ['vlan',{vlan:120}],
+  ['url',{url:'not-a-url-1'}],
+  ['url',{url:'https://example.com/a'}],
+  ['rule.name',{rule:{name:'allow-web'}}],
 ];
 function runSuite(mod,events,existing=[],options={}){
   return mod.suggestNormalizationCandidatesFromSuite({events:events.map(fields=>({fields}))},
@@ -105,14 +120,11 @@ function oracle(mod){
     'sparse endpoint inside a nested object');
   assert.equal(families.find(c=>c.source==='srcport')?.safeForBulk,true,'sparse official-name endpoint field');
   assert.equal(families.some(c=>c.source==='md5'),false,'an official name the policy does not list');
-  assert.equal(runSuite(mod,[{url:'category-db-2026.11'},{note:'system record'}]).find(c=>c.source==='url')?.safeForBulk,false,
-    'a sparse field called url whose value is not a URL');
-  assert.equal(runSuite(mod,[{url:'https://example.com/a'},{note:'system record'}]).find(c=>c.source==='url')?.safeForBulk,true,
-    'a sparse field called url that holds a URL');
-  // A listed field that is not an endpoint or URL field keeps the full-coverage rule: sparse, it is a review proposal.
-  const sparseUser=runSuite(mod,[{srcport:51544,proto:6,username:'alice'},{note:'system record'}]).find(c=>c.source==='username');
-  assert.equal(sparseUser?.target,'username','sparse listed name is still proposed');
-  assert.equal(sparseUser?.safeForBulk,false,'sparse listed name of another kind is not approved');
+  // A listed field that is not an endpoint field keeps the full-coverage rule: sparse, it is a review proposal.
+  // (2026-11-28 (independent audit of 6eba603, F-01): asserted on action; it was asserted on username and on url, which are not listed.)
+  const sparseAction=runSuite(mod,[{srcport:51544,proto:6,action:'deny'},{note:'system record'}]).find(c=>c.source==='action');
+  assert.equal(sparseAction?.target,'action','sparse listed name is still proposed');
+  assert.equal(sparseAction?.safeForBulk,false,'sparse listed name of another kind is not approved');
   // The container of the reader holds the pairs of the record: the body of a Syslog reading, the key=value node
   // of Generic Structural. Protocol evidence is read in that container.
   const read=(format,...events)=>mod.suggestNormalizationCandidatesFromSuite(
@@ -134,8 +146,8 @@ const variants=[
     'const compatibleObserved=informativeValues.filter(result=>',
     'const compatibleObserved=informativeValues.filter(result=>false&&'],
   ['propose an official field the policy does not list',
-    'if(!target||!AUTO_APPROVED_TARGETS.has(target))return null;',
-    'if(!target)return null;'],
+    'if(!target||!APPROVAL_CHECKS.has(target))return null;\n  const inDomain=APPROVAL_CHECKS.get(target)!;',
+    'if(!target)return null;\n  const inDomain=APPROVAL_CHECKS.get(target)??(()=>true);'],
   ['take a member of an object of the record for a field of the record',
     'if(!wholePathListed&&!recordLevelSource(recordPathOf(source),carrierFormats))return null;',
     ''],
@@ -155,28 +167,47 @@ const variants=[
     'compatibleObserved===informative&&(values.length===events.length||namedAsTarget)&&',
     'compatibleObserved===informative&&'],
   ['approve every sparse source',
-    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&\n    sparseSafeValues(target,informativeValues);',
+    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));',
     'const namedAsTarget=true;'],
   ['approve a sparse source for any official name',
-    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&\n    sparseSafeValues(target,informativeValues);',
-    'const namedAsTarget=(leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&\n    sparseSafeValues(target,informativeValues);'],
+    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));',
+    'const namedAsTarget=(leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));'],
   ['approve a sparse alias of an endpoint field',
-    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&\n    sparseSafeValues(target,informativeValues);',
-    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&sparseSafeValues(target,informativeValues);'],
+    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));',
+    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target);'],
   ['approve a sparse port without TCP or UDP named by the record',
     'informative>0&&!nonTransportPort&&!lacksTransportEvidence;',
     'informative>0&&!nonTransportPort;'],
-  ['approve a sparse url of any shape',
-    "return target!=='url'||values.every(result=>result.found&&typeof result.value==='string'&&\n    URL_SHAPED.test(result.value.trim()));",
-    'return true;'],
+  // The value domain a listed field names decides its approval (2026-11-28 (independent audit of 6eba603, F-01)).
+  ['approve a listed field on its data type alone',
+    'const compatibleObserved=informativeValues.filter(result=>inDomain(result.value)).length;',
+    'const compatibleObserved=informativeValues.filter(result=>valueFitsMappingType(catalog.mappingType!,result.value)).length;'],
+  ['take any text for an IP address',
+    "['ip-address',value=>convertValue(value,'ip').error===undefined],",
+    "['ip-address',()=>true],"],
+  ['take any number for a port',
+    "['transport-port',value=>convertValue(value,'port').error===undefined],",
+    "['transport-port',()=>true],"],
+  ['take any integer for an IP protocol number',
+    'return number.error===undefined&&Number(number.value)>=0&&Number(number.value)<=255;',
+    'return number.error===undefined;'],
+  ['take any text for a protocol name',
+    "['ip-protocol-name',value=>typeof value==='string'&&DOCUMENTED_PROTO_NAMES.has(value.trim().toLowerCase())],",
+    "['ip-protocol-name',value=>typeof value==='string'],"],
+  ['take any text for an enforcement action',
+    "typeof value==='string'&&SECURITY_DISPOSITIONS.has(value.trim().toLowerCase());",
+    "typeof value==='string';"],
+  ['take any text for a timestamp',
+    "['timestamp-with-zone',value=>convertValue(value,'timestamp').error===undefined],",
+    "['timestamp-with-zone',()=>true],"],
   ['never approve a sparse official-name endpoint field',
-    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&\n    sparseSafeValues(target,informativeValues);',
+    'const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&\n    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));',
     'const namedAsTarget=false;'],
   ['ignore abnormal port protocol',
     'const nonTransportPort=!explicitPort&&(target===\'srcport\'||target===\'dstport\')&&',
     'const nonTransportPort=false&&(target===\'srcport\'||target===\'dstport\')&&'],
   ['ignore existing destination collisions',
-    'if(existing.some(rule=>rule.id!==current?.id&&overlaps(rule.target,target)))return null;',
+    'if(existing.some(rule=>rule.id!==current?.id&&occupies(rule.target,target)))return null;',
     'if(false)return null;'],
   ['allow manual owner edits to auto-promote',
     'safeForBulk:high&&(!current||replaceIsGenerated),',

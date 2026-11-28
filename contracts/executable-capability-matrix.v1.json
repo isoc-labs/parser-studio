@@ -23,13 +23,6 @@
       "targetVerified": false
     },
     {
-      "id": "python-multipass",
-      "source": "runtime/multipass/stellar_dictionary.py",
-      "policy": "runtime/multipass/semantic-policy.v1.json",
-      "oracle": "tests/test_mapping_correctness_v2.py",
-      "targetVerified": false
-    },
-    {
       "id": "backend-advisory-hints",
       "shippingMainlineRoute": false,
       "legacyOnly": true,

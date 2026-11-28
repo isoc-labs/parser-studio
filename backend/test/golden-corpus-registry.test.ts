@@ -80,8 +80,8 @@ test('independent non-endpoint semantic entries cover every registered case and 
     cases:{id:string;sampleClass:string;rawSample:string}[]
   }).cases).filter(c=>c.sampleClass.startsWith('VENDOR_DOCUMENTED'));
   assert.deepEqual(Object.keys(semantic.cases).sort(),all.map(c=>c.id).sort());
-  const integerTargets=new Set(['proto','vlan']);
-  const stringTargets=new Set(['proto_name','srcmac','action']);
+  const integerTargets=new Set(['proto']);
+  const stringTargets=new Set(['proto_name','action']);
   let count=0;
   for(const c of all)for(const entry of semantic.cases[c.id]!){
     assert.ok(entry.source);
@@ -94,8 +94,9 @@ test('independent non-endpoint semantic entries cover every registered case and 
     assert.ok(!entry.source.includes('.'),c.id+' expects an official value from a member of an object: '+entry.source);
     count++;
   }
-  // 20 until 2026-11-28; eight rows moved to notOfficial.
-  assert.equal(count,12);
+  // 20 until 2026-11-28; eight rows moved to notOfficial, and two more (srcmac, vlan) with the final closure of
+  // the same day: a field without a checked value domain is not written from its name.
+  assert.equal(count,10);
   let declined=0;
   for(const [id,rows] of Object.entries(semantic.notOfficial)){
     const c=all.find(item=>item.id===id);
@@ -107,5 +108,6 @@ test('independent non-endpoint semantic entries cover every registered case and 
       declined++;
     }
   }
-  assert.equal(declined,8);
+  // 8 until the final closure of 2026-11-28; srcmac and vlan joined them.
+  assert.equal(declined,10);
 });

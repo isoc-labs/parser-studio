@@ -659,7 +659,7 @@
     },
     {
       "file": "tests/common-security-logs.spec.ts",
-      "title": "common EDR JSON: the time and the user become Stellar fields, every other field keeps its own name",
+      "title": "common EDR JSON: the time becomes a Stellar field, every other field keeps its own name",
       "disposition": "REQUIRED"
     },
     {
@@ -705,6 +705,76 @@
     {
       "file": "tests/default-deny-mapping-20261128.spec.ts",
       "title": "default deny: a field that is not listed is mapped only by ChatGPT with the user's confirmation or by hand",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: srcip - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: dstip - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: srcport - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: dstport - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: proto - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: proto_name - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: action - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: timestamp - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: srcmac - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: vlan - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: url - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: username - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "automatic approval contract: rule.name - valid, invalid and ambiguous samples, on the screen and in the downloaded Ruby",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/default-deny-mapping-20261128.spec.ts",
+      "title": "independent audit F-01 and F-02: the two logs map exactly what their specifications allow, on the screen and in the downloaded Ruby",
       "disposition": "REQUIRED"
     },
     {

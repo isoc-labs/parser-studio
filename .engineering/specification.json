@@ -19,7 +19,7 @@
     },
     "docs/03_FUNCTIONAL_REQUIREMENTS.md": {
       "status": "active",
-      "sha256": "270c5fe9c5943274404129aa6512b5318e1423e60ea5944d3722a595b03ed232"
+      "sha256": "8748c8e087bf8a60e7f84cb16ad5db866767ed004656244f7af4c491cb2d9aad"
     },
     "docs/04_ARCHITECTURE.md": {
       "status": "supporting",
@@ -163,7 +163,7 @@
     },
     "docs/QUALITY_CONFORMANCE.md": {
       "status": "supporting",
-      "sha256": "1aea7f07d93658a782a50c85d7620dd8a494e7ed88605b7e65cfea2bbb22eca7"
+      "sha256": "92f1c57090cfc7fa9270d3c6304715f75659109a8157d4d4bd5c2e3f4c29e0fd"
     },
     "docs/SECURITY_MAPPING_E2E_20261106.md": {
       "status": "historical",
@@ -549,9 +549,13 @@
       "status": "historical",
       "sha256": "65dadcd381ee9bca649bbbd04add94d97c9e16de881c50e0fbd853cb59192f43"
     },
+    "docs/verification/20261128-automatic-approval-contract-closure.md": {
+      "status": "supporting",
+      "sha256": "9181a1c70bb953fc5a45401126bbbd44db9d4f44ad494f81c7ca606ad6416221"
+    },
     "docs/verification/20261128-default-deny-automatic-mapping.md": {
       "status": "supporting",
-      "sha256": "ba8194beea73bfd2ed2b1689924f6f685c9c516e1e87af5cf2e2b9efd928d70f"
+      "sha256": "b3931ea0dc4dde0b77464ff098050bdd2d2e453f6449313eb16fd946e149cb6d"
     },
     "docs/verification/20261126-owner-template-approval.md": {
       "status": "historical",
@@ -749,15 +753,19 @@
         },
         {
           "path": "src/guided/normalizationCandidates.ts",
-          "contains": "if(!target||!AUTO_APPROVED_TARGETS.has(target))return null;"
+          "contains": "if(!target||!APPROVAL_CHECKS.has(target))return null;"
         },
         {
           "path": "src/guided/normalizationCandidates.ts",
           "contains": "if(!wholePathListed&&!recordLevelSource(recordPathOf(source),carrierFormats))return null;"
         },
         {
-          "path": "runtime/multipass/stellar_dictionary.py",
-          "contains": ") if item.name in _AUTO_APPROVED_TARGETS"
+          "path": "src/guided/normalizationCandidates.ts",
+          "contains": "const check=VALUE_DOMAINS.get(entry.valueDomain);"
+        },
+        {
+          "path": "runtime/multipass/multipass_preview_api.py",
+          "contains": "It does not say which Stellar field a source"
         }
       ],
       "tests": [
@@ -774,8 +782,12 @@
           "contains": "does not take a name inside an object of the record for a field of the record"
         },
         {
-          "path": "tests/test_semantic_conformance_corpus.py",
-          "contains": "test_a_field_is_official_from_its_name_only_when_the_policy_lists_it"
+          "path": "src/guided/autoApprovalContract20261128.test.ts",
+          "contains": "$id ($kind): exactly the official fields the specification allows"
+        },
+        {
+          "path": "tests/test_mapping_correctness_v2.py",
+          "contains": "test_a_result_names_no_stellar_field_for_any_source_field"
         }
       ]
     },

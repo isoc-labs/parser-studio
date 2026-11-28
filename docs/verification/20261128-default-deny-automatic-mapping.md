@@ -1,5 +1,16 @@
 # Default deny for automatic field mapping (2026-11-28)
 
+> **Corrected on 2026-11-28 by `20261128-automatic-approval-contract-closure.md`.** An independent audit of
+> the commit this document describes (6eba603) found two things wrong here, and this document is kept as it was
+> written apart from this notice:
+>
+> 1. Section 3 lists 13 fields. Five of them (`url`, `username`, `srcmac`, `vlan`, `rule.name`) were approved on
+>    their name and data type alone: `not-a-mac-1` was written as `srcmac`, `5001` as `vlan`, `not-a-url-1` as
+>    `url`. Eight fields are listed now, each through a checked value domain.
+> 2. Section 4 says of the Python preview: "It never approves what TypeScript denies." That was false. For a CEF
+>    record with both `cpt` and `spt` the preview named `spt` the source port while TypeScript left both
+>    unmapped. The statement rested on the shared corpus only. The preview decides no mapping any more.
+
 Change record and evidence for an independent audit. Written by the executor that made the change; **this is
 not an independent audit**. Tree: PR #8 (`fix/root-cause-closure-20261127`), on top of `efca5f0`.
 

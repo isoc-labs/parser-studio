@@ -1,6 +1,11 @@
 """Opt-in, loopback-only, stateless Multi-Pass source preview for development.
 
 Never claim native Fluentd or target verification. Do not log source values.
+
+The preview reads the source: fields, spans and what was not read. It does not say which Stellar field a source
+field is. That decision is made in one place, the candidate engine of the browser, which also decides the
+generated parser (independent audit 2026-11-28: a second decision here named cef_extension.spt as srcport in a
+record the browser left unmapped).
 """
 from __future__ import annotations
 import hashlib
@@ -11,8 +16,6 @@ from urllib.parse import urlsplit
 from multipass_adjudicator import parse_security_multipass
 from bounded_funnel import parse_security_funnel,run_funnel_batch
 from security_framing import parse_security_batch
-from stellar_dictionary import (CEF_DICTIONARY_URL,DICTIONARY_REVISION,OFFICIAL_DICTIONARY_URL_65,
-                                OFFICIAL_DICTIONARY_URL_70,normalize_stellar_dictionary)
 from source_parse import assert_source_accounting
 from visible_redaction import CONTRACT as REDACTION_CONTRACT,assess_visible_redaction
 
@@ -27,7 +30,6 @@ def _preview_event(raw:str,event)->dict:
     assert_source_accounting(event)
     def region(a:int,b:int)->dict:
         return {'startByte':len(raw[:a].encode('utf8')),'endByte':len(raw[:b].encode('utf8'))}
-    dictionary=normalize_stellar_dictionary(event)
     redaction=assess_visible_redaction(event)
     redaction_view={
         'contract':REDACTION_CONTRACT,
@@ -44,30 +46,13 @@ def _preview_event(raw:str,event)->dict:
         'sourceExtractionPreserved':True,
         'hiddenValueReconstruction':False,
     }
-    dictionary_view={
-        'contract':'parser-studio.stellar-dictionary-projection.v0.1',
-        'dictionaryRevision':DICTIONARY_REVISION,
-        'sourceUrls':[OFFICIAL_DICTIONARY_URL_65,OFFICIAL_DICTIONARY_URL_70,CEF_DICTIONARY_URL],
-        'mapped':[{'sourcePath':item.source.path,'targetField':item.dictionary_field,
-                   'documentedType':item.dictionary_type,
-                   'mappingClass':('CEF_STANDARD_ALIAS' if item.rule_id.startswith('cef:')
-                                   else 'EXPLICIT_SOURCE_ALIAS' if item.rule_id.startswith('explicit-source:')
-                                   else 'EXACT_DICTIONARY_NAME'),
-                   'startByte':item.source.start_byte,'endByte':item.source.end_byte}
-                  for item in dictionary.mappings],
-        'unmappedCount':len(dictionary.unmapped_occurrences),
-        'issues':list(dictionary.issues),
-        'automaticAliasInference':False,'standardizedAliasMapping':True,
-        'sourceExtractionPreserved':True,
-        'nativeVerified':False,'targetVerified':False,
-    }
     return {'contract':'parser-studio.multipass-source-preview.v0.1',
             'status':event.status,'syntax':event.syntax,'sourceSha256':event.raw_sha256,
             'sourceBytes':event.source_bytes,'fields':event.vendor_fields,
             'spans':[{'path':s.path,'startByte':s.start_byte,'endByte':s.end_byte}
                      for s in event.value_spans],
             'residuals':[region(a,b) for a,b in event.unparsed],
-            'issues':event.issues[:32],'dictionary':dictionary_view,
+            'issues':event.issues[:32],
             'redaction':redaction_view,
             'nativeVerified':False,'targetVerified':False}
 

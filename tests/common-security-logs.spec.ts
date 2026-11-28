@@ -137,7 +137,9 @@ test('BIG-IP ASM KV maps network fields but keeps HTTPS application label vendor
 // host address, the process, its parent, the command line, the hash, the severity and the detection verb keep
 // their own names in the manufacturer namespace (the policy records why each was left out). Until then this test
 // compared the text of the destination input only, which a vendor field of the same name satisfies as well.
-test('common EDR JSON: the time and the user become Stellar fields, every other field keeps its own name',async({page})=>{
+// Final closure 2026-11-28 (independent audit of 6eba603, F-01): the user name is free text - no check tells a right value from a wrong one - so it is no
+// longer an automatic official field (it was: userName -> username). It keeps its name like every other field.
+test('common EDR JSON: the time becomes a Stellar field, every other field keeps its own name',async({page})=>{
   const record={
     timestamp:'2026-10-15T00:07:33.425+09:00',
     eventType:'DetectionSummaryEvent',
@@ -156,13 +158,13 @@ test('common EDR JSON: the time and the user become Stellar fields, every other 
   await analyze(page,JSON.stringify(record));
   await openMappings(page);
   const editor=page.getByLabel('Field mapping editor');
-  expect(await officialMappings(editor)).toEqual({timestamp:'timestamp',userName:'username'});
+  expect(await officialMappings(editor)).toEqual({timestamp:'timestamp'});
   // Every other source is one vendor row under its own name: nothing is lost and nothing is renamed.
   const vendor=await editor.locator('article.normalization-map-row.custom').evaluateAll(nodes=>nodes.map(node=>[
     node.getAttribute('data-source-path'),
     (node.querySelector('input[aria-label^="Stellar field "]') as HTMLInputElement|null)?.value]));
   expect(Object.fromEntries(vendor)).toEqual(Object.fromEntries(Object.keys(record)
-    .filter(name=>!['timestamp','userName'].includes(name)).map(name=>[name,name])));
+    .filter(name=>name!=='timestamp').map(name=>[name,name])));
 });
 
 test('single-line logs retain accurate event accounting without an obsolete multi-line tool',async({page})=>{

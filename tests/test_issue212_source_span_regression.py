@@ -12,7 +12,6 @@ from multipass_preview_api import preview, preview_batch
 from source_parse import assert_source_accounting, parse_source
 from structured_source import extract_rfc5424
 from bounded_funnel import parse_security_funnel
-from stellar_dictionary import normalize_stellar_dictionary
 
 
 MALFORMED_QUOTED_KV = (
@@ -38,8 +37,6 @@ class MalformedSyslogSourceContract(unittest.TestCase):
             for segment in span.source_segments:
                 value = value[segment]
             self.assertIsNotNone(value)
-        # Dictionary projection must not raise on any retained span.
-        normalize_stellar_dictionary(event)
 
     def test_strict_rfc5424_missing_sd_clears_orphan_header_spans(self):
         strict, position = extract_rfc5424(MISSING_RFC5424_SD)

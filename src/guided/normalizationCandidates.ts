@@ -35,13 +35,12 @@ const ALIASES:Readonly<Record<string,string>>=semanticPolicy.normalizationAliase
  * with its dictionary definition and the reason a name can carry that meaning. A matching name, alias, type or
  * range is not such a reason: any other field keeps its own name and value, and reviewed ChatGPT mapping and
  * manual mapping remain. */
-const AUTO_APPROVED_TARGETS=new Set<string>(Object.keys(semanticPolicy.autoApprovedTargets));
 const WHITESPACE_FREE_TARGETS=new Set(['srcport','dstport','srcip','dstip']);
 /** Official fields a sparse source may be approved for when the source is named exactly like the field. */
-const SPARSE_SAFE_TARGETS=new Set(['srcip','dstip','srcport','dstport','proto','proto_name','url']);
+const SPARSE_SAFE_TARGETS=new Set(['srcip','dstip','srcport','dstport','proto','proto_name']);
 /** A name is evidence only where it stands for the record itself: at the root, or in the container the READER
- * of the event writes the pairs of the record into. A root-level name that has a target is always a whole path
- * the dictionary or the alias table lists (candidateForSource), so only the containers are decided here. Which
+ * of the event writes the pairs of the record into. A root-level name is accepted where the source is judged
+ * (candidateForSource), so only the containers are decided here. Which
  * containers those are follows from the reading (the
  * effective format of the events that carry the source), never from the text of the path: in a JSON log
  * `fields.srcip`, `body.srcip` or `xlate.srcip` is an object of the log and names another endpoint. The table
@@ -64,10 +63,9 @@ function recordPathOf(source:string):string{
   const atom=/^((?:.+\.)?)atoms\.([A-Za-z0-9_]+)_001$/u.exec(local);
   return atom?atom[1]+'kv.'+atom[2]:local;
 }
-const URL_SHAPED=/^(?:[a-z][a-z0-9+.-]*:\/\/\S+|\/\S*)$/iu;
 /** Extension keys whose meaning the format specification defines: the ArcSight CEF Implementation Standard
- * (src sourceAddress, dst destinationAddress, spt sourcePort, dpt destinationPort, proto transportProtocol,
- * request requestUrl) and the IBM QRadar LEEF predefined attributes (src, dst, srcPort, dstPort, proto, url).
+ * (src sourceAddress, dst destinationAddress, spt sourcePort, dpt destinationPort, proto transportProtocol)
+ * and the IBM QRadar LEEF predefined attributes (src, dst, srcPort, dstPort, proto).
  * In the extension of a CEF or LEEF record such a key has no reading other than its official field, like a
  * source named as the field itself, so the sparse rule treats both alike (golden r2_trendmicro_cef: a Deep
  * Security Agent packet record carries dst, spt and dpt, the Manager record of the same sample does not).
@@ -80,9 +78,9 @@ const URL_SHAPED=/^(?:[a-z][a-z0-9+.-]*:\/\/\S+|\/\S*)$/iu;
 const SPEC_DEFINED_EXTENSION_KEYS:readonly {version?:string;reading?:string;mode?:string;container?:string;
   keys:Readonly<Record<string,readonly string[]>>}[]=[
   {version:'cef_version',reading:'cef',keys:{src:['srcip'],dst:['dstip'],spt:['srcport'],dpt:['dstport'],
-    proto:['proto','proto_name'],request:['url']}},
+    proto:['proto','proto_name']}},
   {version:'leef_version',reading:'leef',keys:{src:['srcip'],dst:['dstip'],srcPort:['srcport'],dstPort:['dstport'],
-    proto:['proto','proto_name'],url:['url']}},
+    proto:['proto','proto_name']}},
   {mode:'watchguard_traffic_monitor',container:'watchguard',keys:{src_ip:['srcip'],dst_ip:['dstip'],
     src_port:['srcport'],dst_port:['dstport']}},
 ];
@@ -117,12 +115,6 @@ function specDefinedTargets(source:string,events:readonly Record<string,unknown>
   }
   return targets;
 }
-type Looked={found:true;value:unknown}|{found:false};
-/** The other sparse-safe fields are checked by the type of the field; a URL has no such check. */
-function sparseSafeValues(target:string,values:readonly Looked[]):boolean{
-  return target!=='url'||values.every(result=>result.found&&typeof result.value==='string'&&
-    URL_SHAPED.test(result.value.trim()));
-}
 /** Field names under which a record states its IP protocol. `transport` is not one of them: FortiGate writes
  * the translated source port under that name. */
 const PROTOCOL_EVIDENCE_NAMES=['protocol-id','protocol_id','protocol','proto','proto_name','protocol_name',
@@ -137,8 +129,11 @@ function firstAtomKeyOf(source:string):string|undefined{
   return /^(?:.+\.)?atoms\.([A-Za-z0-9_]+)_001$/.exec(source)?.[1];
 }
 
-function overlaps(a:string,b:string):boolean{
-  return a===b||a.startsWith(b+'.')||b.startsWith(a+'.');
+/** An existing mapping occupies an official destination when it writes that field or a member below it. An
+ * official destination proposed here is a root-level field: the policy lists no nested name
+ * (scripts/verification/executable-contract-gate.mjs keeps it so), so no destination lies below an existing one. */
+function occupies(existing:string,official:string):boolean{
+  return existing===official||existing.startsWith(official+'.');
 }
 /** A value the run time does not map and does not count as an error: absent, a blank-only string
  * (canonicalIgnoreSourceValue), or a placeholder. The review of a sample must agree with the run time. */
@@ -149,6 +144,37 @@ export function ignored(value:unknown):boolean{
 // Published 7.0 proto_name is a transport protocol, not a vendor application
 // or service label. An unknown name is still reviewable, never auto-approved.
 const DOCUMENTED_PROTO_NAMES=new Set(semanticPolicy.officialProtocolNames);
+// The official action field describes enforcement/response, not arbitrary
+// event verbs such as a VPN negotiation, session close or admin login.
+const SECURITY_DISPOSITIONS=new Set(semanticPolicy.securityDispositions);
+/** The value domains of the automatic-approval contract. Each one is a check that already existed: the typed
+ * readers of the shared value contract (backend/src/canonical-value-contract.ts through convertValue) and the
+ * closed vocabularies of the policy. Nothing is validated here that was not validated before; what is new is
+ * that a listed target has to NAME the check that tells its right values from its wrong ones, and that this
+ * check, not the data type, decides the approval. A data type is not a domain: a field whose values cannot be
+ * told from other text or numbers (a name, a URL, an identifier) has none here and cannot be approved
+ * automatically (independent audit 2026-11-28: with the string and integer types alone, "not-a-mac-1" was
+ * written as srcmac and 5001 as vlan). */
+const inSecurityDispositions=(value:unknown):boolean=>
+  typeof value==='string'&&SECURITY_DISPOSITIONS.has(value.trim().toLowerCase());
+export const VALUE_DOMAINS:ReadonlyMap<string,(value:unknown)=>boolean>=new Map<string,(value:unknown)=>boolean>([
+  ['ip-address',value=>convertValue(value,'ip').error===undefined],
+  ['transport-port',value=>convertValue(value,'port').error===undefined],
+  ['ip-protocol-number',value=>{
+    const number=convertValue(value,'integer');
+    return number.error===undefined&&Number(number.value)>=0&&Number(number.value)<=255;
+  }],
+  ['ip-protocol-name',value=>typeof value==='string'&&DOCUMENTED_PROTO_NAMES.has(value.trim().toLowerCase())],
+  ['security-disposition',inSecurityDispositions],
+  ['timestamp-with-zone',value=>convertValue(value,'timestamp').error===undefined],
+]);
+/** Listed target -> the check of the value domain its policy entry names. A target whose entry names no domain
+ * this engine checks is not here, and is therefore not approved. */
+const APPROVAL_CHECKS=new Map<string,(value:unknown)=>boolean>();
+for(const [target,entry] of Object.entries(semanticPolicy.autoApprovedTargets)){
+  const check=VALUE_DOMAINS.get(entry.valueDomain);
+  if(check)APPROVAL_CHECKS.set(target,check);
+}
 const TRANSPORT_NUMERIC=new Set<string>(
   semanticPolicy.transportPortProtocols.numeric.map(String));
 const TRANSPORT_NAMES=new Set<string>(semanticPolicy.transportPortProtocols.names);
@@ -283,9 +309,6 @@ export function fortiGateFalseFriend(source:string,events:readonly Record<string
   const leaf=source.slice(source.lastIndexOf('.')+1).toLowerCase();
   return FORTINET_FALSE_FRIENDS.has(leaf)&&events.some(fields=>fortiGateRecord(fields,source));
 }
-// The official action field describes enforcement/response, not arbitrary
-// event verbs such as a VPN negotiation, session close or admin login.
-const SECURITY_DISPOSITIONS=new Set(semanticPolicy.securityDispositions);
 function incompatibleVendorMeaning(
   source:string,target:string,events:Record<string,unknown>[],
 ):boolean{
@@ -293,7 +316,7 @@ function incompatibleVendorMeaning(
   if(target==='action'&&events.some(fields=>{
     const result=lookupFieldValue(fields,source);
     return result.found&&!ignored(result.value)&&
-      !SECURITY_DISPOSITIONS.has(String(result.value).trim().toLowerCase());
+      !inSecurityDispositions(result.value);
   }))return true;
   // CEF names spt the source port. Imperva Cloud WAF (Incapsula) writes the client port as cpt and uses spt for the
   // SERVER port (its log file structure reference), with src still the client address: spt mapped to srcport would
@@ -344,10 +367,10 @@ function candidateForSource(source:string,events:Record<string,unknown>[],existi
   // tokens and therefore never accept an atom.
   const atomKey=firstAtomKeyOf(source);
   const leaf=atomKey===undefined?source.split('.').at(-1)??source:atomKey;
-  const exact=findStellarMetadataField(source);
+  // The policy lists root-level official fields only, so the official name a source can carry is the name of
+  // its last segment (or an alias); a nested dictionary name (process.name, rule.name) is not proposed.
   const leafExact=findStellarMetadataField(leaf);
-  let target=exact?.mappable?source:
-    leafExact?.mappable?leaf:
+  let target=leafExact?.mappable?leaf:
     ALIASES[source.toLowerCase()]??ALIASES[leaf.toLowerCase()];
   // Stellar's proto is the IP protocol number and proto_name its name. A source field called proto whose
   // usable values are all documented protocol names (tcp, udp, icmp, igmp) holds the name, not the number.
@@ -358,14 +381,18 @@ function candidateForSource(source:string,events:Record<string,unknown>[],existi
       DOCUMENTED_PROTO_NAMES.has(result.value.trim().toLowerCase())))target='proto_name';
   }
   if(atomKey!==undefined&&target&&!WHITESPACE_FREE_TARGETS.has(target))return null;
-  if(!target||!AUTO_APPROVED_TARGETS.has(target))return null;
-  // A name is evidence only where it stands for the record itself: a whole path the dictionary or the alias
-  // table lists, a key the format specification defines, or a name at the level of the record. A leaf of an
+  // Default deny, and no approval on a name and a data type: a target is proposed only when the policy lists it,
+  // and only through the value domain its entry names. Not listed, or no domain this engine checks: nothing.
+  if(!target||!APPROVAL_CHECKS.has(target))return null;
+  const inDomain=APPROVAL_CHECKS.get(target)!;
+  // A name is evidence only where it stands for the record itself: a name at the root of the record, a whole
+  // path the alias table lists, a key the format specification defines, or a name in the container of the
+  // reader (recordLevelSource). A leaf of an
   // object of the record (xlate.srcip, file.timestamp, referrer.url) names that object, whatever it is. This is
   // also what keeps a translated (NAT) endpoint out: no list of translated names is consulted here, and the
   // policy may not list a whole path that contains one (defaultDenyMapping20261128.test.ts).
   const carrierFormats=events.flatMap((fields,index)=>lookupFieldValue(fields,source).found?[formats[index]]:[]);
-  const wholePathListed=Boolean(exact?.mappable)||ALIASES[source.toLowerCase()]!==undefined||
+  const wholePathListed=!source.includes('.')||ALIASES[source.toLowerCase()]!==undefined||
     specDefinedTargets(source,events,readings).includes(target);
   if(!wholePathListed&&!recordLevelSource(recordPathOf(source),carrierFormats))return null;
   if(incompatibleVendorMeaning(source,target,events))return null;
@@ -376,15 +403,11 @@ function candidateForSource(source:string,events:Record<string,unknown>[],existi
   const explicitPort=explicitPortSourceAlias(source,target);
   if(current&&current.target===target&&current.type===catalog.mappingType&&
      currentGroup===catalog.group&&!current.when)return null;
-  if(existing.some(rule=>rule.id!==current?.id&&overlaps(rule.target,target)))return null;
+  if(existing.some(rule=>rule.id!==current?.id&&occupies(rule.target,target)))return null;
   const values=events.map(fields=>lookupFieldValue(fields,source)).filter(result=>result.found);
   if(values.length===0)return null;
   const informativeValues=values.filter(result=>!ignored(result.value));
-  const compatibleObserved=informativeValues.filter(result=>
-    valueFitsNormalizationTarget(target,catalog.mappingType!,result.value)&&
-    (target!=='proto_name'||DOCUMENTED_PROTO_NAMES.has(String(result.value).toLowerCase()))&&
-    (target!=='proto'||(Number.isInteger(Number(result.value))&&
-      Number(result.value)>=0&&Number(result.value)<=255))).length;
+  const compatibleObserved=informativeValues.filter(result=>inDomain(result.value)).length;
   // Protocol-gate abbreviated/ambiguous names; exact descriptive source
   // labels are an explicit source-identity contract, independent of vendor.
   const nonTransportPort=!explicitPort&&(target==='srcport'||target==='dstport')&&
@@ -394,16 +417,15 @@ function candidateForSource(source:string,events:Record<string,unknown>[],existi
   // A source needs at least one usable value, and every usable value must fit the target.
   // It must also be present in every event: in a sample of several record families a name may belong to one
   // family only, so a sparse source stays a "check first" proposal.
-  // The exception is a network endpoint or URL field (SPARSE_SAFE_TARGETS) whose source carries the official
+  // The exception is a network endpoint field (SPARSE_SAFE_TARGETS) whose source carries the official
   // name itself at the level of the record: the name leaves no other reading, and the value is checked by its
-  // form (address, port range with TCP or UDP named by the record, protocol, URL shape). Mixed samples
+  // domain (address, port range with TCP or UDP named by the record, protocol). Mixed samples
   // (traffic, web filter and system records of one device) hold such a field in some events only; the mapping
   // writes nothing for an event without it. Other official names (severity, type, icmp_type ...), aliases and
   // explicit port labels keep the full-coverage rule.
   const informative=informativeValues.length;
   const namedAsTarget=SPARSE_SAFE_TARGETS.has(target)&&
-    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target))&&
-    sparseSafeValues(target,informativeValues);
+    (leaf.toLowerCase()===target||specDefinedTargets(source,events,readings).includes(target));
   // Unknown protocol evidence never authorizes an official port. A port that only some record families carry,
   // or an alias whose meaning depends on the protocol, needs the record itself to name TCP or UDP in every
   // event that has the port: an ICMP record of another family may name its protocol differently, or not at all.
@@ -502,12 +524,16 @@ export function suggestNormalizationCandidatesFromSuite(
   if(scan.exceeded)return [];
   const proposed:NormalizationCandidate[]=[];
   const candidatesByTarget=new Map<string,NormalizationCandidate[]>();
+  const formats=suite.events.map(readingFormat),readings=suite.events.map(cefLeefReading);
   for(const source of scan.paths){
-    const candidate=candidateForSource(source,fields,existing,existingGroups,suite.events.map(readingFormat),
-      suite.events.map(cefLeefReading));
-    if(!candidate)continue;
-    candidatesByTarget.set(candidate.target,[...(candidatesByTarget.get(candidate.target)??[]),candidate]);
-    proposed.push(candidate);
+    // Which sources compete for an official field is a property of the record, so it is counted without the
+    // mappings the draft already has. A vendor field the Auto Parser had just named after an official field
+    // occupied that name and hid a competing source: of timestamp and event_time, timestamp became official
+    // (browser test of the automatic-approval contract, 2026-11-28).
+    const candidate=candidateForSource(source,fields,[],{},formats,readings);
+    if(candidate)candidatesByTarget.set(candidate.target,[...(candidatesByTarget.get(candidate.target)??[]),candidate]);
+    const proposal=candidateForSource(source,fields,existing,existingGroups,formats,readings);
+    if(proposal)proposed.push(proposal);
   }
   // Competing sources are ambiguous only if more than one has actual values
   // compatible with the official target. A standalone Syslog HH:MM:SS is not

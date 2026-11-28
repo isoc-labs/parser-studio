@@ -1,6 +1,6 @@
 {
   "contract": "parserstudio.stellar70-semantic-goldens.v1",
-  "provenance": "Independent explicit protocol, disposition, MAC, user and VLAN values from the registered publisher examples. Types and field meanings follow the Stellar 7.0 metadata dictionary. Empty arrays do not authorize arbitrary or lossy mappings; all source-value checks remain mandatory. notOfficial (owner decision 2026-11-28, default deny): values whose official field the shared Semantic Policy does not list, or that sit inside an object of the record. The event must keep each value and must NOT write it to the named official field. Until that decision these eight rows were expected official values; two of them never matched the dictionary definition they were filed under (file_path is defined as the directory, appid as the identifier of the Stellar DPI engine).",
+  "provenance": "Independent explicit protocol, disposition, MAC, user and VLAN values from the registered publisher examples. Types and field meanings follow the Stellar 7.0 metadata dictionary. Empty arrays do not authorize arbitrary or lossy mappings; all source-value checks remain mandatory. notOfficial (owner decision 2026-11-28, default deny): values whose official field the shared Semantic Policy does not list, or that sit inside an object of the record. The event must keep each value and must NOT write it to the named official field. Until that decision these eight rows were expected official values; two of them never matched the dictionary definition they were filed under (file_path is defined as the directory, appid as the identifier of the Stellar DPI engine). Final closure 2026-11-28 (independent audit of 6eba603, F-01): two more rows moved to notOfficial - srcmac (fortinet_fortios_traffic) and vlan (meraki_mx_gp_firewall). Their values are a real MAC address and a real VLAN ID, but the product has no check that tells such a value from other text or numbers, so it no longer writes the official field from the name; the event must keep the value.",
   "dictionary": "https://docs.stellarcyber.ai/7.0.xs/Common/Metadata-Dictionary.htm",
   "cases": {
     "fortinet_fortios_traffic": [
@@ -8,11 +8,6 @@
         "source": "proto",
         "target": "proto",
         "value": 6
-      },
-      {
-        "source": "srcmac",
-        "target": "srcmac",
-        "value": "a2:e9:00:ec:40:01"
       }
     ],
     "fortinet_fortios_system": [],
@@ -68,11 +63,6 @@
         "source": "protocol",
         "target": "proto_name",
         "value": "udp"
-      },
-      {
-        "source": "vlan",
-        "target": "vlan",
-        "value": 1
       }
     ],
     "sophos_sfw_antivirus_ftp": [
@@ -97,6 +87,11 @@
         "source": "appid",
         "target": "appid",
         "value": 34050
+      },
+      {
+        "source": "srcmac",
+        "target": "srcmac",
+        "value": "a2:e9:00:ec:40:01"
       }
     ],
     "suricata_eve_alert": [
@@ -137,6 +132,13 @@
         "source": "file_path",
         "target": "file_path",
         "value": "/var/www//home/ftp-user/ta_test_file_1ta-cl1-46"
+      }
+    ],
+    "meraki_mx_gp_firewall": [
+      {
+        "source": "vlan",
+        "target": "vlan",
+        "value": 1
       }
     ]
   }

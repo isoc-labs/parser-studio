@@ -1,9 +1,11 @@
-import {readFileSync} from 'node:fs';
 import {expect,type Locator} from '@playwright/test';
 
-/** The official fields a name may be proposed for (shared Semantic Policy, default deny). */
-export const LISTED_OFFICIAL_FIELDS:readonly string[]=Object.keys((JSON.parse(readFileSync(
-  'runtime/multipass/semantic-policy.v1.json','utf8')) as {autoApprovedTargets:Record<string,unknown>}).autoApprovedTargets);
+/** The official fields a name may be proposed for (owner contract, default deny). Written here on purpose: until
+ * 2026-11-28 this list was read from the policy file of the product, so every browser test expected whatever the
+ * policy listed (independent audit of 6eba603: srcmac and vlan were approved on a name and a data type). */
+export const LISTED_OFFICIAL_FIELDS:readonly string[]=['srcip','dstip','srcport','dstport','proto','proto_name','action','timestamp'];
+/** Fields that were listed until 2026-11-28 and are not automatic: no check tells their right values from wrong ones. */
+export const NOT_AUTOMATIC_FIELDS:readonly string[]=['srcmac','vlan','url','username','rule.name'];
 
 /** The Stellar fields the Map Fields stage shows as official ("Matched to Stellar" rows), by source field. A row
  * that keeps a vendor field under a name that happens to equal a Stellar field name is not one of them: the

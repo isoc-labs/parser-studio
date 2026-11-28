@@ -48,11 +48,13 @@ test('novice explicitly reviews 7.0 type-specific suggestions and downloads one 
   await threat.getByRole('button',{name:'Use Stellar 7.0 threat action'}).click();
   const user=panel.locator('details[aria-label="Type-specific mappings for user"]');
   await user.locator('summary').click();
-  await user.getByRole('button',{name:'Use Stellar 7.0 user username'}).click();
+  // Final closure 2026-11-28 (independent audit of 6eba603, F-01): the user name and the rule name are free text and get no proposal (they were
+  // proposed for the user and the asset family).
+  await expect(user.getByRole('button',{name:'Use Stellar 7.0 user username'})).toHaveCount(0);
   const asset=panel.locator('details[aria-label="Type-specific mappings for asset"]');
   await asset.locator('summary').click();
   await expect(asset.getByRole('button',{name:'Use Stellar 7.0 asset host.name'})).toHaveCount(0);
-  await asset.getByRole('button',{name:'Use Stellar 7.0 asset rule.name'}).click();
+  await expect(asset.getByRole('button',{name:'Use Stellar 7.0 asset rule.name'})).toHaveCount(0);
   await panel.getByLabel('Approve explicit family routing changes').check();
   await panel.getByRole('button',{name:'Apply reviewed event types to this parser'}).click();
   await expect(panel.getByLabel('Configured event profiles')).toContainText('3 explicit event types');
@@ -79,10 +81,10 @@ test('novice explicitly reviews 7.0 type-specific suggestions and downloads one 
     .toMatchObject({normalized_name:'srcip',data_type:'ip'});
   expect(find('threat').topFields.action)
     .toMatchObject({normalized_name:'action',data_type:'string'});
-  expect(find('user').topFields.username)
-    .toMatchObject({normalized_name:'username',data_type:'string'});
-  expect(find('asset').nsFields['rule.name'])
-    .toMatchObject({normalized_name:'rule.name',data_type:'string'});
+  expect(find('user').topFields.username).toBeUndefined();
+  expect(find('asset').nsFields['rule.name']).toBeUndefined();
+  expect(Object.keys(find('user').vendorFields)).toContain('username');
+  expect(Object.keys(find('asset').vendorFields)).toContain('rule.name');
   expect(find('asset').nsFields['host.name']).toBeUndefined();
   expect(find('threat').topFields.sha256).toBeUndefined();
   expect(find('threat').topFields.dst_ip).toBeUndefined();

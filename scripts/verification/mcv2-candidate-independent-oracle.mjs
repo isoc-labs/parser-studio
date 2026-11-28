@@ -82,11 +82,25 @@ absent({event_id:4625},'event_id');
 absent({computer_name:'WS-01'},'computer_name');
 absent({host:{name:'ecs-01'}},'host.name');
 absent({process:{name:'agent.exe'}},'process.name');
-// The listed fields that have no check of the value beyond its type.
-high({username:'alice'},'username','username','string');
-high({srcmac:'02:00:00:00:00:01'},'srcmac','srcmac','string');
-high({vlan:120},'vlan','vlan','integer');
-review({vlan:'guest'},'vlan','vlan');
+// 2026-11-28 (independent audit of 6eba603, F-01): a field that has no check of the value beyond its data type is not approved and not
+// proposed, whether its value looks right or not. (username, srcmac and vlan were expected HIGH here.)
+absent({username:'alice'},'username');
+absent({srcmac:'02:00:00:00:00:01'},'srcmac');
+absent({srcmac:'not-a-mac-1'},'srcmac');
+absent({vlan:120},'vlan');
+absent({vlan:5001},'vlan');
+absent({vlan:'guest'},'vlan');
+absent({url:'https://a.example/x'},'url');
+absent({url:'not-a-url-1'},'url');
+absent({uri:'/index.html'},'uri');
+// A listed field is approved through its value domain, not through its data type.
+review({proto:256},'proto','proto');
+review({proto:-1},'proto','proto');
+review({protocol:'https'},'protocol','proto_name');
+review({timestamp:'2026-11-27 10:00:00'},'timestamp','timestamp');
+review({timestamp:1764237600},'timestamp','timestamp');
+review({dstip:'fw01.example'},'dstip','dstip');
+review({dstport:-1},'dstport','dstport');
 high({timestamp:'2026-11-27T10:00:00Z'},'timestamp','timestamp','timestamp');
 high({proto:6},'proto','proto','integer');
 high({protocol:'tcp'},'protocol','proto_name','string');
@@ -243,9 +257,18 @@ assert.equal(mod.valueFitsMappingType('integer','not-an-integer'),false);
 assert.equal(mod.valueFitsNormalizationTarget('srcport','integer',65535),true);
 assert.equal(mod.valueFitsNormalizationTarget('srcport','integer',65536),false);
 assert.equal(mod.valueFitsNormalizationTarget('srcport','integer',null),true);
+// Competing sources are counted in the record, not against the mappings the draft already has: a vendor field
+// named after the official field does not hide the competitor (2026-11-28).
+assert.deepEqual(suggest([{timestamp:'2026-11-28T10:00:00Z',event_time:'2026-11-28T09:59:58Z'}],
+  [{id:'v',source:'timestamp',target:'timestamp',type:'string',authoring:{version:1,origin:'AUTO'}}],{v:'vendor_fields'})
+  .filter(r=>r.target==='timestamp').map(r=>[r.source,r.confidence,r.safeForBulk]),[['timestamp','REVIEW',false]],
+  'a competitor hidden by a vendor name');
+assert.deepEqual(suggest([{src_ip:'192.0.2.1',note:'x'}],
+  [{id:'v',source:'note',target:'note',type:'string',authoring:{version:1,origin:'AUTO'}}],{v:'vendor_fields'})
+  .map(r=>[r.source,r.confidence]),[['src_ip','HIGH']],'no competitor, no review');
 // Additional independently stated decision and explanation contracts.
 absent({vendor:{url:'https://example.com/a'}},'vendor.url');
-high({rule:{name:'policy-1'}},'rule.name','rule.name','string');
+absent({rule:{name:'policy-1'}},'rule.name');   // 2026-11-28 (independent audit of 6eba603, F-01): free text, was HIGH
 absent({flow:{spt:443,protocol:'icmp'}},'flow.spt');
 absent({flow:{spt:443,protocol:'tcp'}},'flow.spt');
 // Protocol evidence in the container that holds the port: the body of a Syslog record is such a container.
@@ -264,11 +287,12 @@ absent({event_type:'alert',alert:{signature_id:99,severity:2}},'alert.severity')
 absent({event_type:'alert',alert:{signature_id:99,severity:75}},'alert.severity');
 absent({event_type:'flow',alert:{signature_id:99,severity:2}},'alert.severity');
 absent({event_type:'flow',alert:{signature_id:99,severity:75}},'alert.severity');
-const policyCandidate=row({'policy-name':'policy-1'},'policy-name');
-assert.equal(policyCandidate?.target,'rule.name','policy-name official alias');
-assert.equal(row({'policy-name':'policy-1'},'policy-name',
-  [{id:'taken',source:'other',target:'rule',type:'string'}]),undefined,
-  'parent destination overlap');
+// 2026-11-28 (independent audit of 6eba603, F-01): policy-name was an alias of rule.name. The destination-overlap rule is asserted
+// on a field that is still listed: a mapping under the destination keeps the source from being proposed.
+absent({'policy-name':'policy-1'},'policy-name');
+assert.equal(row({src_ip:'192.0.2.1'},'src_ip',
+  [{id:'taken',source:'other',target:'srcip.vendor',type:'string'}]),undefined,
+  'child destination overlap');
 const descriptions=[
   [row({'source-port':594},'source-port'),'explicitly names a port'],
   [row({src_ip:'192.0.2.1'},'src_ip'),'Reviewed source alias'],
@@ -349,7 +373,7 @@ for(const name of ['srcip','srcport','dstport','proto']){
 }
 assert.equal(families.find(r=>r.source==='md5'),undefined,'an official name the policy does not list is not proposed');
 // A listed field that is not an endpoint or URL field keeps the full-coverage rule.
-for(const [name,value] of [['username','alice'],['action','deny'],['vlan',120],['timestamp','2026-11-27T10:00:00Z']]){
+for(const [name,value] of [['action','deny'],['timestamp','2026-11-27T10:00:00Z']]){
   const sparse=suggest([{srcip:'192.0.2.1',[name]:value},{note:'system record'}]).find(r=>r.source===name);
   assert.equal(sparse?.target,name,'sparse listed name is proposed '+name);
   assert.equal(sparse?.confidence,'REVIEW','sparse listed name stays a review proposal '+name);
@@ -513,8 +537,9 @@ assert.deepEqual(rv([{'id.orig_h':'192.168.1.10','id.orig_p':51234,'id.resp_h':'
 assert.deepEqual(rv([{'id.orig_h':'192.168.1.10','id.orig_p':8,'id.resp_h':'8.8.8.8','id.resp_p':0,proto:'icmp'}],'id.orig_p'),['REVIEW'],'Zeek port alias beside an ICMP proto');
 // A null member of a structured protocol field says nothing, as a null field does.
 assert.deepEqual(rv([{sport:51234,dport:443,protocol:{name:'tcp',alias:null}}],'sport'),['HIGH'],'null member of an object protocol field');
-assert.deepEqual(rv([{url:'category-db-2026.11'},{note:'x'}],'url'),['REVIEW'],'url that is not a URL');
-assert.deepEqual(rv([{url:'/index.html'},{url:'https://example.com/a'},{note:'x'}],'url'),['HIGH'],'URL-shaped url');
+// 2026-11-28 (independent audit of 6eba603, F-01): url is not listed; it was REVIEW for a text that is not a URL and HIGH for a URL shape.
+assert.deepEqual(rv([{url:'category-db-2026.11'},{note:'x'}],'url'),[],'url that is not a URL');
+assert.deepEqual(rv([{url:'/index.html'},{url:'https://example.com/a'},{note:'x'}],'url'),[],'URL-shaped url');
 assert.deepEqual(rv([{'source-port':'12','destination-port':'2048','protocol-id':'1'},{note:'x'}],'source-port'),['REVIEW'],'sparse explicit label');
 assert.deepEqual(rv([{'id.orig_h':'192.168.1.10','id.orig_p':8,'id.resp_h':'8.8.8.8','id.resp_p':0}],'id.orig_p'),['REVIEW'],'Zeek port alias without proto');
 assert.deepEqual(rv([{'id.orig_h':'192.168.1.10','id.orig_p':51234,'id.resp_h':'8.8.8.8','id.resp_p':443,proto:'tcp'}],'id.orig_p'),['HIGH'],'Zeek port alias beside tcp');

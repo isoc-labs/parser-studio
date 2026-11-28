@@ -69,74 +69,28 @@ describe('opt-in Multi-Pass preview contract',()=>{
   const bad=vi.fn().mockResolvedValue({ok:true,json:async()=>({...base,nativeVerified:true})});
   await expect(requestMultiPassPreview(raw,bad as typeof fetch)).rejects.toThrow('Untrusted');
  });
- it('accepts only value-free Dictionary metadata bound to exact source spans',async()=>{
-  const raw='srcip=192.0.2.1 custom=value';
+ // 2026-11-28 (independent audit of 6eba603, F-02): the preview showed a second mapping decision that disagreed
+ // with the candidate engine. The two tests that validated that recommendation are replaced by this one: the
+ // browser shows no mapping recommendation of the preview at all, also when an older server still sends one.
+ it('carries no field-mapping recommendation of the preview server into the result',async()=>{
+  const raw='CEF:0|Imperva|Cloud WAF|1|1|Request|5|src=192.0.2.1 cpt=50123 spt=443';
   const base={contract:'parser-studio.multipass-source-preview.v0.1',status:'SOURCE_PARSED',
-   syntax:'KV',sourceSha256:createHash('sha256').update(raw).digest('hex'),sourceBytes:new TextEncoder().encode(raw).length,
-   fields:{srcip:'192.0.2.1',custom:'value'},
-   spans:[{path:'srcip',startByte:6,endByte:15},{path:'custom',startByte:23,endByte:28}],residuals:[],issues:[],
-   dictionary:{contract:'parser-studio.stellar-dictionary-projection.v0.1',dictionaryRevision:'stellar-standard-metadata-7.0.xs-2026-10-14',sourceUrls:[
-    'https://docs.stellarcyber.ai/prod-docs/6.5.xs/Common/Metadata-Dictionary.htm?TocPath=REFERENCE%7C_____8',
-    'https://docs.stellarcyber.ai/7.0.xs/Common/Metadata-Dictionary.htm',
-    'https://community.opentext.com/cfs-filesystemfile/__key/communityserver-discussions-components-files/224/3731.CommonEventFormatV25.pdf'],
-    mapped:[{sourcePath:'srcip',targetField:'srcip',documentedType:'ip',mappingClass:'EXACT_DICTIONARY_NAME',startByte:6,endByte:15}],
-    unmappedCount:1,issues:[],automaticAliasInference:false,standardizedAliasMapping:true,sourceExtractionPreserved:true,
-    nativeVerified:false,targetVerified:false},nativeVerified:false,targetVerified:false};
-  const requester=vi.fn().mockResolvedValue({ok:true,json:async()=>base});
-  const result=await requestMultiPassPreview(raw,requester as typeof fetch);
-  expect(result.dictionary?.mapped[0]).toEqual({sourcePath:'srcip',targetField:'srcip',
-   documentedType:'ip',mappingClass:'EXACT_DICTIONARY_NAME',startByte:6,endByte:15});
-  expect(JSON.stringify(result.dictionary)).not.toContain('192.0.2.1');
-  for(const dictionary of [
-   {...base.dictionary,dictionaryRevision:'stale-revision'},
-   {...base.dictionary,automaticAliasInference:true},
-   {...base.dictionary,unmappedCount:0},
-   {...base.dictionary,mapped:[{...base.dictionary.mapped[0],startByte:7}]},
-   {...base.dictionary,mapped:[{...base.dictionary.mapped[0],value:'192.0.2.1'}]},
-   {...base.dictionary,mapped:[{...base.dictionary.mapped[0],mappingClass:'CEF_STANDARD_ALIAS'}]},
-  ]){
-   const bad=vi.fn().mockResolvedValue({ok:true,json:async()=>({...base,dictionary})});
-   await expect(requestMultiPassPreview(raw,bad as typeof fetch)).rejects.toThrow('Dictionary');
-  }
- });
- it('validates a policy-backed named port alias without trusting the remote source',async()=>{
-  const raw='source-port=594';
-  const sourcePath='source-port';
-  const base={contract:'parser-studio.multipass-source-preview.v0.1',status:'SOURCE_PARSED',
-    syntax:'KV',sourceSha256:createHash('sha256').update(raw).digest('hex'),
-    sourceBytes:new TextEncoder().encode(raw).length,
-    fields:{'source-port':'594'},spans:[{path:sourcePath,startByte:12,endByte:15}],
-    residuals:[],issues:[],dictionary:{
-      contract:'parser-studio.stellar-dictionary-projection.v0.1',
-      dictionaryRevision:'stellar-standard-metadata-7.0.xs-2026-10-14',
-      sourceUrls:[
-        'https://docs.stellarcyber.ai/prod-docs/6.5.xs/Common/Metadata-Dictionary.htm?TocPath=REFERENCE%7C_____8',
-        'https://docs.stellarcyber.ai/7.0.xs/Common/Metadata-Dictionary.htm',
-        'https://community.opentext.com/cfs-filesystemfile/__key/communityserver-discussions-components-files/224/3731.CommonEventFormatV25.pdf'],
-      mapped:[{sourcePath,targetField:'srcport',documentedType:'integer',
-        mappingClass:'EXPLICIT_SOURCE_ALIAS',startByte:12,endByte:15}],
-      unmappedCount:0,issues:[],automaticAliasInference:false,standardizedAliasMapping:true,
-      sourceExtractionPreserved:true,nativeVerified:false,targetVerified:false,
-    },nativeVerified:false,targetVerified:false};
+   syntax:'CEF',sourceSha256:createHash('sha256').update(raw).digest('hex'),sourceBytes:new TextEncoder().encode(raw).length,
+   fields:{cef_extension:{src:'192.0.2.1',cpt:'50123',spt:'443'}},
+   spans:[{path:'cef_extension.spt',startByte:66,endByte:69}],residuals:[],issues:[],
+   nativeVerified:false,targetVerified:false};
   const sender=(result:unknown)=>vi.fn().mockResolvedValue({ok:true,json:async()=>result});
-  const expected=await requestMultiPassPreview(raw,sender(base) as typeof fetch);
-  expect(expected.dictionary?.mapped[0]?.targetField).toBe('srcport');
-  const nestedRaw='nat.source-port=594';
-  const nested=JSON.parse(JSON.stringify(base)) as typeof base;
-  nested.sourceSha256=createHash('sha256').update(nestedRaw).digest('hex');
-  nested.sourceBytes=new TextEncoder().encode(nestedRaw).length;
-  nested.fields={'source-port':'594'};
-  nested.spans=[{path:'nat.source-port',startByte:16,endByte:19}];
-  nested.dictionary.mapped=[{...nested.dictionary.mapped[0]!,
-    sourcePath:'nat.source-port',startByte:16,endByte:19}];
-  await expect(requestMultiPassPreview(nestedRaw,sender(nested) as typeof fetch))
-    .rejects.toThrow('Dictionary');
-  for(const invalid of [
-    {...base.dictionary,mapped:[{...base.dictionary.mapped[0],targetField:'dstport'}]},
-    {...base.dictionary,mapped:[{...base.dictionary.mapped[0],mappingClass:'EXACT_DICTIONARY_NAME'}]},
-    {...base.dictionary,mapped:[{...base.dictionary.mapped[0],documentedType:'string'}]},
-  ])await expect(requestMultiPassPreview(raw,sender({...base,dictionary:invalid}) as typeof fetch))
-    .rejects.toThrow('Dictionary');
+  for(const dictionary of [
+   undefined,
+   {contract:'parser-studio.stellar-dictionary-projection.v0.1',mapped:[{sourcePath:'cef_extension.spt',
+     targetField:'srcport',documentedType:'integer',mappingClass:'CEF_STANDARD_ALIAS',startByte:66,endByte:69}]},
+   'anything',
+  ]){
+   const result=await requestMultiPassPreview(raw,sender(dictionary===undefined?base:{...base,dictionary}) as typeof fetch);
+   expect(Object.keys(result).sort()).toEqual(Object.keys(base).sort());
+   expect(JSON.stringify(result)).not.toContain('targetField');
+   expect(result.fields).toEqual(base.fields);
+  }
  });
  it('accepts only value-free visible-redaction metadata bound to exact source occurrence spans',async()=>{
   const raw='src=REDACTED secret=*** custom=PRIVATE_VISIBLE';

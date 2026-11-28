@@ -44,7 +44,6 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
       ['source-port','srcport','integer','top_fields'],
       ['destination-port','dstport','integer','top_fields'],
       ['protocol-id','proto','integer','top_fields'],
-      ['policy-name','rule.name','string','ns_fields'],
     ] as const;
     for(const [sourceField,target,type,group] of official){
       expect(suggestions).toEqual(expect.arrayContaining([
@@ -55,8 +54,11 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
     expect(suggestions.some(candidate=>candidate.source.endsWith('service-name'))).toBe(false);
     expect(suggestions.some(candidate=>candidate.source.includes('nat-source-address'))).toBe(false);
     expect(suggestions.some(candidate=>candidate.source.includes('nat-destination-address'))).toBe(false);
-    expect(suggestions.find(candidate=>candidate.source===prefix+'username'))
-      .toMatchObject({target:'username',confidence:'REVIEW',safeForBulk:false});
+    // 2026-11-28 (independent audit of 6eba603, F-01): policy-name -> rule.name was an automatic mapping and username a review proposal.
+    // Both are free text: nothing tells a right value from a wrong one, so neither is proposed from its name.
+    for(const name of ['policy-name','username'])
+      expect(suggestions.find(candidate=>candidate.source===prefix+name),name).toBeUndefined();
+    expect(suggestions.some(candidate=>['rule.name','username'].includes(candidate.target))).toBe(false);
   });
 
   it('maps exactly named port fields using validated integers even for an ICMP event',()=>{
@@ -147,15 +149,18 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
     expect(official('destination-port')).toMatchObject({target:'dstport',type:'integer'});
     expect(official('destination-port').when).toBeUndefined();
     expect(official('protocol-id')).toMatchObject({target:'proto',type:'integer'});
-    expect(official('policy-name')).toMatchObject({target:'rule.name',type:'string'});
-    expect(result.draft.guided?.groups[official('policy-name').id]).toBe('ns_fields');
-    const vendor=result.draft.mappings.find(mapping=>mapping.source===prefix+'service-name');
-    expect(vendor).toBeDefined();
-    expect(result.draft.guided?.groups[vendor!.id]).toBe('vendor_fields');
+    // 2026-11-28 (independent audit of 6eba603, F-01): the policy name is kept as a vendor field (it was written to rule.name).
+    for(const name of ['service-name','policy-name']){
+      const vendor=result.draft.mappings.find(mapping=>mapping.source===prefix+name);
+      expect(vendor,name).toBeDefined();
+      expect(result.draft.guided?.groups[vendor!.id],name).toBe('vendor_fields');
+    }
+    expect(result.draft.mappings.some(mapping=>mapping.target==='rule.name')).toBe(false);
     expect(toBackendProject(result.draft)).toMatchObject({ok:true});
     const replay=preview(raw,result.draft);
     expect(replay.counts).toMatchObject({total:2,matched:2,extracted:2,normalized:2,failures:0});
     expect(replay.events[0].normalized).toMatchObject({srcip:'10.0.0.26',dstip:'67.43.156.13'});
-    expect(replay.events[0].normalized.rule).toMatchObject({name:'MgmtAccess-trust-cleanup'});
+    expect(replay.events[0].normalized.rule).toBeUndefined();
+    expect(JSON.stringify(replay.events[0].normalized)).toContain('MgmtAccess-trust-cleanup');
   });
 });

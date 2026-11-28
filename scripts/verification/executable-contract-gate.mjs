@@ -12,6 +12,8 @@ const coverage=json('contracts/execution-coverage.v1.json');
 const matrix=json('contracts/executable-capability-matrix.v1.json');
 const profiles=json('contracts/target-runtime-profiles.v1.json');
 
+const VALUE_DOMAINS=['ip-address','transport-port','ip-protocol-number','ip-protocol-name','security-disposition',
+  'timestamp-with-zone'];
 function validateCanonicalPolicy(input){
   assert.equal(input.contract,'parser-studio.semantic-policy.v1');
   const aliases=input.normalizationAliases;
@@ -26,6 +28,11 @@ function validateCanonicalPolicy(input){
   for(const [name,entry] of Object.entries(listed)){
     assert.ok(typeof entry.definition==='string'&&entry.definition.length>0,'listed field without its definition: '+name);
     assert.ok(typeof entry.basis==='string'&&entry.basis.length>80,'listed field without a stated basis: '+name);
+    // A name and a data type do not tell a right field from a wrong one: a listed field names the value domain
+    // the engine checks every observed value against.
+    assert.ok(VALUE_DOMAINS.includes(entry.valueDomain),'listed field without a checked value domain: '+name);
+    // The destination-collision rule of the proposals knows root-level official fields only.
+    assert.ok(!name.includes('.'),'a nested listed field needs the ancestor-collision rule back: '+name);
     assert.ok(!Object.hasOwn(declined,name),'a field is both listed and declined: '+name);
   }
   for(const [name,entry] of Object.entries(declined))
@@ -105,7 +112,7 @@ for(const c of matrix.consumers){
 assert.equal(matrix.consumers.find(c=>c.id==='backend-advisory-hints')?.shippingMainlineRoute,false);
 assert.match(text('backend/src/mainline-authoring-server.ts'),/deterministicNameOnlyMappingHttpAvailable:false/);
 for(const id of [
-  'browser-normalization','python-multipass','backend-advisory-hints',
+  'browser-normalization','backend-advisory-hints',
   'ruby-pair-compiler','browser-http-authoring',
 ])assert.ok(matrix.consumers.some(c=>c.id===id));
 assert.deepEqual(
@@ -118,8 +125,13 @@ assert.match(text('backend/src/mapping-suggestions.ts'),
   /semanticPolicy\.normalizationAliases/);
 assert.doesNotMatch(text('backend/src/mapping-suggestions.ts'),
   /const aliases\s*:/);
-assert.match(text('runtime/multipass/stellar_dictionary.py'),
-  /semantic-policy\.v1\.json/);
+// One decision in one place: the local Python preview reads a log and names no Stellar field.
+assert.ok(!existsSync('runtime/multipass/stellar_dictionary.py'));
+assert.ok(!matrix.consumers.some(c=>c.source.startsWith('runtime/multipass/')));
+assert.doesNotMatch(text('runtime/multipass/multipass_preview_api.py'),/semantic-policy|targetField/);
+assert.doesNotMatch(text('src/guided/multipassPreviewClient.ts'),/targetField|mappingClass/);
+for(const domain of VALUE_DOMAINS)
+  assert.ok(text('src/guided/normalizationCandidates.ts').includes("['"+domain+"',"),'value domain without a check: '+domain);
 assert.ok(existsSync('scripts/verification/mapping-hints-cross-consumer.ts'));
 assert.match(text('.github/workflows/quality.yml'),/MAPPING_CROSS_CONSUMER_PARITY_PASS|mapping-hints-cross-consumer\.ts/);
 assert.ok(existsSync('scripts/verification/executable-artifact-lineage.ts'));

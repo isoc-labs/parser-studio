@@ -4,6 +4,9 @@ import {createHash} from 'node:crypto';
 
 // Split/merge a valid official text field. A composite vendor action such as
 // allow:http must not be silently classified as an official enforcement action.
+// Final closure 2026-11-28 (independent audit of 6eba603, F-01): username is no longer an automatic official field (free text). Split and merge
+// work on a text field that is mapped to a Stellar field, so the user maps it by hand first (the manual path),
+// then the reviewed ChatGPT fix splits it.
 const source=[
  '{"action":"allow","src_ip":"198.51.100.10","dst_port":443,"username":"CORP:alice"}',
  '{"action":"deny","src_ip":"203.0.113.5","dst_port":22,"username":"CORP:bob"}',
@@ -71,7 +74,19 @@ test('current Auto Parser reviews bounded AI split and merge with independent ho
  await expect(review).toBeEnabled({timeout:20000});
  await review.click();
  await expect(page.getByLabel('Review Fields stage')).toBeVisible();
- await page.getByLabel('Optional AI field correction').locator('summary').click();
+ await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields'}).click();
+ const map=page.getByLabel('Map Fields stage');
+ await expect(map.locator('article.normalization-map-row.verified[data-source-path="username"]')).toHaveCount(0);
+ // The vendor rows are folded only when there are several of them.
+ const folded=map.locator('details.normalization-vendor-list:not([open]) > summary');
+ if(await folded.count())await folded.click();
+ await map.locator('article.normalization-map-row[data-source-path="username"] input[aria-label^="Stellar field "]').fill('username');
+ await expect(map.locator('article.normalization-map-row.verified[data-source-path="username"]')).toHaveCount(1);
+ await map.getByRole('button',{name:'Back to Review Fields'}).click();
+ await expect(page.getByLabel('Review Fields stage')).toBeVisible();
+ // Coming back from Map Fields with a mapping the user made, the correction panel is already open.
+ const correction=page.getByLabel('Optional AI field correction');
+ if(await correction.getAttribute('open')===null)await correction.locator('summary').first().click();
 
  await qualifyAndApply(page,recipe(true,false),'Apply Verified Fix','Split #1');
  await qualifyAndApply(page,recipe(true,true),'Apply Verified Fix','Merge #2');

@@ -56,12 +56,16 @@ ALIASES = {
 }
 # Default deny (owner decision 2026-11-28): hostname is not a listed field. The Syslog header host of these
 # samples is kept under its own name in the vendor fields, and the value must still be there.
+# Final closure 2026-11-28 (independent audit of 6eba603, F-01): url and username are not listed either (free
+# text, no check tells a right value from a wrong one). The FortiGate url and the SRX username are kept under
+# their own names, and the value must still be there.
 FALLBACK = {
     "h_checkpoint_logexporter": {"srcport": "s_port", "dstport": "service"},
-    "h_fortigate_mixed": {"username": "user", "action": "action"},
+    "h_fortigate_mixed": {"username": "user", "action": "action", "url": "url"},
+    "h_fortigate_webfilter": {"url": "url"},
     "h_panos_threat_url": {"hostname": "hostname"},
     "h_panos_traffic": {"hostname": "hostname"},
-    "h_srx_sd_close_deny": {"hostname": "syslog_hostname"},
+    "h_srx_sd_close_deny": {"hostname": "syslog_hostname", "username": "username"},
     "h_suricata_rfc5424": {"hostname": "syslog_hostname"},
     "h_sonicwall_fw": {"username": "usr", "action": "fw_action"},
     "h_sophos_xg_fw": {"username": "user_name"},

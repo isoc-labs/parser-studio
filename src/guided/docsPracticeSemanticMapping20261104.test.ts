@@ -43,7 +43,7 @@ describe('exact published parser.xdr.ooo practice corpus - Stellar 7.0 semantic 
     const result=suggestions('01-juniper-srx.log');
     for(const [source,target] of [
       ['source-address','srcip'],['destination-address','dstip'],
-      ['protocol-id','proto'],['policy-name','rule.name'],
+      ['protocol-id','proto'],
     ]){
       expect(result).toEqual(expect.arrayContaining([expect.objectContaining({
         source:'syslog_sd.element_1.params.'+source,target,confidence:'HIGH',
@@ -52,6 +52,9 @@ describe('exact published parser.xdr.ooo practice corpus - Stellar 7.0 semantic 
     }
     expect(result.some(x=>x.source.endsWith('icmp-type'))).toBe(false);
     expect(result.some(x=>x.source.endsWith('nat-source-address'))).toBe(false);
+    // 2026-11-28 (independent audit of 6eba603, F-01): policy-name was written to rule.name. A rule name is free text; no check
+    // tells a rule name from any other text, so it keeps its own name.
+    expect(result.some(x=>x.source.endsWith('policy-name')||x.target==='rule.name')).toBe(false);
   });
 
   it('preserves EDR event family, unqualified duration and host name while normalizing its source IP',()=>{

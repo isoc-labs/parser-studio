@@ -17,8 +17,8 @@
     {"id":"ordinary-non-nat-prefix","source":"national.source-port","value":"594","target":null,"hint":"REVIEW_REQUIRED","hintTarget":"srcport","safeForBulk":false},
     {"id":"action-allow","source":"action","value":"allow","target":"action","confidence":"HIGH","hint":"REVIEW_REQUIRED","safeForBulk":true},
     {"id":"action-detection-unverified","source":"action","value":"Detection","target":null,"hint":"REVIEW_REQUIRED","safeForBulk":false},
-    {"id":"username-identity","source":"username","value":"alice","target":"username","confidence":"HIGH","hint":"REVIEW_REQUIRED","safeForBulk":true},
-    {"id":"url-identity","source":"url","value":"https://example.test/path","target":"url","confidence":"HIGH","hint":"REVIEW_REQUIRED","safeForBulk":true},
+    {"id":"username-identity","source":"username","value":"alice","target":null,"hint":null,"safeForBulk":false},
+    {"id":"url-identity","source":"url","value":"https://example.test/path","target":null,"hint":null,"safeForBulk":false},
     {"id":"invalid-source-port-range","source":"source-port","value":"65536","target":"srcport","confidence":"REVIEW","hint":"REVIEW_REQUIRED","safeForBulk":false},
     {"id":"invalid-source-ip-value","source":"src_ip","value":"not-an-ip","target":"srcip","confidence":"REVIEW","hint":"REVIEW_REQUIRED","safeForBulk":false},
     {"id":"ambiguous-abbreviated-port-on-icmp","source":"source_port","value":"594","context":{"proto_name":"icmp"},"target":"srcport","confidence":"REVIEW","hint":"REVIEW_REQUIRED","safeForBulk":false},
@@ -47,5 +47,6 @@
     "expectedBackendStatus": "REVIEW_REQUIRED"
   },
   "defaultDeny": "Owner decision 2026-11-28. A name is evidence only where it stands for the record: 'reader' names the reader that wrote the SD-PARAMs of nested-sd-*; ordinary-non-nat-prefix (a port label inside an object called national) is no longer a browser proposal - it was HIGH while a member of any object was taken for a field of the record.",
+  "finalClosure": "Owner contract 2026-11-28 (independent audit of 6eba603, F-01). username-identity and url-identity were expected as approved official fields. A user name and a URL are free text: no check tells a right value from a wrong one, so the name was the only evidence. Both are refusals now, in the browser proposals and in the name-only hints; the event keeps the value under its own name.",
   "targetIndexedProof": false
 }

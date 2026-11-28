@@ -4,6 +4,7 @@ import {preview} from '../parser';
 import {findStellarMetadataField,STELLAR_METADATA_CATALOG_PROVENANCE} from './stellarMetadataCatalog';
 import {suggestNormalizationCandidates,valueFitsNormalizationTarget} from './normalizationCandidates';
 import {validateNormalizationMappings} from './normalizationValidation';
+import policy from '../../runtime/multipass/semantic-policy.v1.json';
 
 describe('fixed Stellar Cyber 7.0 namespace contract, no cross-version fallback',()=>{
   it('exposes only explicitly documented, typed 7.0 nested destinations',()=>{
@@ -34,9 +35,11 @@ describe('fixed Stellar Cyber 7.0 namespace contract, no cross-version fallback'
     expect(valueFitsNormalizationTarget('action','string','block')).toBe(true);
   });
 
-  // Default deny, 2026-11-28: a nested 7.0 name is proposed only when the policy lists it (rule.name). The other
-  // names of the namespace supplement (process, file, host, user) are documented fields a user or a reviewed
-  // ChatGPT mapping may write; a matching name is not a reason to write them automatically.
+  // Default deny, 2026-11-28: a nested 7.0 name is proposed only when the policy lists it. The names of the
+  // namespace supplement (process, file, host, user, rule) are documented fields a user or a reviewed ChatGPT
+  // mapping may write; a matching name is not a reason to write them automatically.
+  // 2026-11-28 (independent audit of 6eba603, F-01): rule.name was the one listed nested name. It is free text, so it left the list;
+  // the policy lists no nested name now.
   it('proposes a nested 7.0 name only when the policy lists it',()=>{
     const data={
       process:{name:'powershell.exe',pid:890,hash:{sha256:'a'.repeat(64)}},
@@ -44,7 +47,8 @@ describe('fixed Stellar Cyber 7.0 namespace contract, no cross-version fallback'
       host:{ip:'198.51.100.25'},user:{name:'test.user'},rule:{name:'Block-PowerShell'},
     };
     expect(suggestNormalizationCandidates(data,[]).map(item=>[item.source,item.target,item.confidence,item.group]))
-      .toEqual([['rule.name','rule.name','HIGH','ns_fields']]);
+      .toEqual([]);
+    expect(Object.keys(policy.autoApprovedTargets).filter(name=>name.includes('.'))).toEqual([]);
     expect(suggestNormalizationCandidates({file:{hash:{sha256:'a'.repeat(32)}}},[])).toEqual([]);
   });
 

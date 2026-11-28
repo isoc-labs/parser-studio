@@ -55,13 +55,14 @@ test('novice reviews three Stellar 7.0 event families and downloads one scoped D
   }
   // Default deny (owner decision 2026-11-28): inside a family too, a 7.0 field is proposed only for a field the
   // policy lists. The hash, the login result, the host and the process get no proposal and stay vendor fields.
+  // Final closure 2026-11-28 (independent audit of 6eba603, F-01): the user name and the rule name are free text and get no proposal either (they
+  // were proposed for the user and the asset family).
   for(const [family,field] of [
     ['threat','sha256'],['user','login_result'],['user','host.ip'],['asset','host.name'],['asset','process.name'],
+    ['user','username'],['asset','rule.name'],
   ])await expect(panel.getByRole('button',{name:'Use Stellar 7.0 '+family+' '+field})).toHaveCount(0);
   for(const [family,field] of [
     ['threat','src_ip'],['threat','action'],
-    ['user','username'],
-    ['asset','rule.name'],
   ]){
     const button=panel.getByRole('button',{name:'Use Stellar 7.0 '+family+' '+field});
     await expect(button).toBeEnabled();
@@ -106,15 +107,16 @@ test('novice reviews three Stellar 7.0 event families and downloads one scoped D
   expect(variants.map(item=>item.name)).toEqual(['threat','user','asset']);
   expect(variants.find(item=>item.name==='threat')?.topFields.src_ip)
     .toMatchObject({normalized_name:'srcip',data_type:'ip'});
-  expect(variants.find(item=>item.name==='asset')?.nsFields['rule.name'])
-    .toMatchObject({normalized_name:'rule.name',data_type:'string'});
+  expect(variants.find(item=>item.name==='asset')?.nsFields['rule.name']).toBeUndefined();
   const official=(name:string)=>{
     const variant=variants.find(item=>item.name===name)!;
     return [...Object.keys(variant.topFields),...Object.keys(variant.nsFields)].sort();
   };
   expect(official('threat')).toEqual(['action','src_ip']);
-  expect(official('user')).toEqual(['username']);
-  expect(official('asset')).toEqual(['rule.name']);
+  expect(official('user')).toEqual([]);
+  expect(official('asset')).toEqual([]);
+  expect(Object.keys(variants.find(item=>item.name==='user')!.vendorFields)).toContain('username');
+  expect(Object.keys(variants.find(item=>item.name==='asset')!.vendorFields)).toContain('rule.name');
   expect(Object.keys(variants.find(item=>item.name==='threat')!.vendorFields)).toContain('sha256');
   expect(Object.keys(variants.find(item=>item.name==='user')!.vendorFields)).toContain('host.ip');
   expect(Object.keys(variants.find(item=>item.name==='asset')!.vendorFields)).toContain('process.name');

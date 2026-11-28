@@ -29,16 +29,13 @@ describe('fixed Stellar 7.0 evidence is scoped to explicitly reviewed event-fami
       total:2,observed:2,group:'top_fields',catalogRelease:'7.0.xs',
     }));
     expect(candidates).toContainEqual(expect.objectContaining({
-      family:'user',source:'username',target:'username',confidence:'HIGH',
-    }));
-    expect(candidates).toContainEqual(expect.objectContaining({
-      family:'asset',source:'rule.name',target:'rule.name',
-      group:'ns_fields',confidence:'HIGH',
+      family:'threat',source:'action',target:'action',confidence:'HIGH',
     }));
     expect(candidates.some(candidate=>candidate.source==='request_status')).toBe(false);
     // Default deny, 2026-11-28: a name the policy does not list is not proposed inside a family either.
-    expect(candidates.filter(candidate=>['sha256','login_result','host.ip','host.name','process.name']
-      .includes(candidate.source))).toEqual([]);
+    // 2026-11-28 (independent audit of 6eba603, F-01): username and rule.name as well (free text; they were HIGH proposals here).
+    expect(candidates.filter(candidate=>['sha256','login_result','host.ip','host.name','process.name',
+      'username','rule.name'].includes(candidate.source))).toEqual([]);
     expect(JSON.stringify(candidates)).not.toContain('김민수');
     expect(JSON.stringify(candidates)).not.toContain('192.0.2.11');
     expect(draft.eventProfiles).toBeUndefined();
@@ -53,8 +50,6 @@ describe('fixed Stellar 7.0 evidence is scoped to explicitly reviewed event-fami
     const proposals=proposeStellar7FamilyMappings(suite,reviewed);
     const allow=[
       ['threat','src_ip'],['threat','action'],
-      ['user','username'],
-      ['asset','rule.name'],
     ];
     for(const [family,source] of allow){
       const suggestion=proposals.find(item=>item.family===family&&item.source===source);
@@ -71,20 +66,19 @@ describe('fixed Stellar 7.0 evidence is scoped to explicitly reviewed event-fami
     const vars=compiled.project.normalization.eventProfiles?.variants??[];
     expect(vars.find(v=>v.name==='threat')?.topFields.src_ip)
       .toMatchObject({normalized_name:'srcip',data_type:'ip'});
-    expect(vars.find(v=>v.name==='asset')?.nsFields['rule.name'])
-      .toMatchObject({normalized_name:'rule.name',data_type:'string'});
+    expect(vars.find(v=>v.name==='asset')?.nsFields['rule.name']).toBeUndefined();
     const result=preview(raw,reviewed);
     const goldens=[
       {srcip:'192.0.2.11',action:'deny'},
       {srcip:'192.0.2.12',action:'block'},
-      {username:'김민수'},
-      {username:'山田'},
-      {rule:{name:'inventory-a'}},
-      {rule:{name:'inventory-b'}},
+      {},{},{},{},
     ];
-    // The fields the policy does not list keep their values in the output of their event.
-    const kept=[threatHash,threatHash,'198.51.100.5','198.51.100.6','asset-01','agent2.exe'];
-    for(const [i,value] of kept.entries())expect(JSON.stringify(result.events[i]?.normalized)).toContain(value);
+    // The fields the policy does not list keep their values in the output of their event
+    // (2026-11-28 (independent audit of 6eba603, F-01): the user names and the rule names too).
+    const kept=[[threatHash],[threatHash],['198.51.100.5','김민수'],['198.51.100.6','山田'],
+      ['asset-01','inventory-a'],['agent2.exe','inventory-b']];
+    for(const [i,values] of kept.entries())for(const value of values)
+      expect(JSON.stringify(result.events[i]?.normalized)).toContain(value);
     let matchedOfficialFields=0;
     for(const [i,expected] of goldens.entries()){
       expect(result.events[i]?.normalized).toMatchObject(expected);
@@ -93,10 +87,11 @@ describe('fixed Stellar 7.0 evidence is scoped to explicitly reviewed event-fami
         matchedOfficialFields++;
       }
     }
-    // Six manually-authored synthetic event goldens, 8 exact value matches (16 before default deny, when the
-    // hash, the login result, the host and the process were written from their names).
+    // Six manually-authored synthetic event goldens, 4 exact value matches (16 before default deny, when the
+    // hash, the login result, the host and the process were written from their names; 8 until the user name and
+    // the rule name left the list on 2026-11-28).
     // This is fixture coverage, not independent manufacturer accuracy.
-    expect(matchedOfficialFields).toBe(8);
+    expect(matchedOfficialFields).toBe(4);
     expect(result.events.map(e=>e.raw)).toEqual(originalRaw);
     expect(plan.candidate).toEqual(original);
     expect(reviewed.eventProfiles?.unknown).toBe('reject');
@@ -121,7 +116,8 @@ describe('fixed Stellar 7.0 evidence is scoped to explicitly reviewed event-fami
     // Not a listed field: not proposed at all (it was a review proposal).
     expect(candidates.find(c=>c.family==='threat'&&c.source==='sha256')).toBeUndefined();
     expect(candidates.some(c=>c.family==='threat'&&c.confidence==='HIGH'&&c.target==='srcip')).toBe(false);
-    expect(candidates.find(c=>c.family==='user'&&c.source==='username')).toMatchObject({confidence:'HIGH'});
+    // 2026-11-28 (independent audit of 6eba603, F-01): not a listed field any more (it was a HIGH proposal).
+    expect(candidates.find(c=>c.family==='user'&&c.source==='username')).toBeUndefined();
   });
 
   it('refuses stale/forged evidence and never overwrites a manually reviewed mapping',()=>{

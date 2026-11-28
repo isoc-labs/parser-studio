@@ -70,8 +70,8 @@ test('fixed Stellar 7.0 Dictionary: a nested name that equals a dictionary name 
 
 
 test('7.0 nested field mappings generate real backend DRAFT files with checked digests',async({page})=>{
-  // Default deny (2026-11-28): rule.name is the nested dictionary name the policy lists; the other five nested
-  // names are carried as vendor fields.
+  // Default deny (2026-11-28): every nested name is carried as a vendor field. Final closure 2026-11-28 (independent audit of 6eba603, F-01): that
+  // includes rule.name, the one nested name the policy listed until then (a rule name is free text).
   const raw=[
     {rule:{name:'allow-web'},process:{name:'safe.exe',pid:100},file:{hash:{sha256:'a'.repeat(64)}},host:{ip:'192.0.2.11'},user:{name:'synthetic_a'}},
     {rule:{name:'allow-dns'},process:{name:'safe2.exe',pid:101},file:{hash:{sha256:'b'.repeat(64)}},host:{ip:'192.0.2.12'},user:{name:'synthetic_b'}},
@@ -85,9 +85,9 @@ test('7.0 nested field mappings generate real backend DRAFT files with checked d
     }
   });
   const map=await goToMapFields(page,raw);
-  await expect(map.getByLabel('Field mapping summary')).toContainText('Matched to Stellar1');
-  await expect(map.getByLabel('Field mapping summary')).toContainText('Vendor fields retained5');
-  expect(await officialMappings(map.getByLabel('Field mapping editor'))).toEqual({'rule.name':'rule.name'});
+  await expect(map.getByLabel('Field mapping summary')).toContainText('Matched to Stellar0');
+  await expect(map.getByLabel('Field mapping summary')).toContainText('Vendor fields retained6');
+  expect(await officialMappings(map.getByLabel('Field mapping editor'))).toEqual({});
   await expect(map.getByLabel('Field mapping checks')).toContainText('All current field mappings passed the sample checks');
   await map.getByRole('button',{name:'Create Parser',exact:true}).click();
   await expect(page.getByLabel('Create Parser stage')).toBeVisible();
@@ -115,17 +115,17 @@ test('7.0 nested field mappings generate real backend DRAFT files with checked d
       vendorFields:Record<string,{normalized_name:string;data_type:string}>;
     };
   };
-  expect(embedded.normalization.nsFields['rule.name']).toMatchObject({normalized_name:'rule.name',data_type:'string'});
   expect(Object.keys(embedded.normalization.topFields)).toEqual([]);
-  expect(Object.keys(embedded.normalization.nsFields)).toEqual(['rule.name']);
+  expect(Object.keys(embedded.normalization.nsFields)).toEqual([]);
   for(const [field,type] of [
+    ['rule.name','string'],
     ['process.name','string'],['process.pid','integer'],
     ['file.hash.sha256','string'],['host.ip','ip'],['user.name','string'],
   ]){
     expect(embedded.normalization.vendorFields[field]).toMatchObject({data_type:type});
   }
-  // Five sources, five different vendor names: process.name and user.name do not fall on one output name.
-  expect(new Set(Object.values(embedded.normalization.vendorFields).map(item=>item.normalized_name)).size).toBe(5);
+  // Six sources, six different vendor names: process.name, user.name and rule.name do not fall on one output name.
+  expect(new Set(Object.values(embedded.normalization.vendorFields).map(item=>item.normalized_name)).size).toBe(6);
   expect(ruby!.content).not.toContain('synthetic_a');
   const sha=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
   for(const file of pair.files){

@@ -60,7 +60,8 @@ for(const item of matrix){
       check('syslog_sd.element_1.params.source-address','srcip',true);
       check('syslog_sd.element_1.params.destination-address','dstip',true);
       check('syslog_sd.element_1.params.protocol-id','proto',true);
-      check('syslog_sd.element_1.params.policy-name','rule.name',true);
+      // Final closure 2026-11-28 (independent audit of 6eba603, F-01): the policy name is free text and keeps its name (it was rule.name).
+      check('syslog_sd.element_1.params.policy-name','',false);
       check('syslog_sd.element_1.params.nat-source-address','',false);
     }
     if(item.file.startsWith('04-')||item.file.startsWith('05-')){
