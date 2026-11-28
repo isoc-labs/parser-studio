@@ -1,17 +1,7 @@
 import {sha256Utf8Hex} from '../sha256';
 import {isUtf8ByteBoundary} from './sourceByteSelection';
-import {explicitPortSourceAlias} from './sourcePortPolicy';
 
-const DICTIONARY_REVISION='stellar-standard-metadata-7.0.xs-2026-10-14';
-const DICTIONARY_URLS=[
- 'https://docs.stellarcyber.ai/prod-docs/6.5.xs/Common/Metadata-Dictionary.htm?TocPath=REFERENCE%7C_____8',
- 'https://docs.stellarcyber.ai/7.0.xs/Common/Metadata-Dictionary.htm',
- 'https://community.opentext.com/cfs-filesystemfile/__key/communityserver-discussions-components-files/224/3731.CommonEventFormatV25.pdf',
-] as const;
-const DICTIONARY_TYPES=new Set(['string','integer','ip']);
 const SOURCE_PATH=/^[A-Za-z_][A-Za-z0-9_.@:\-[\]]{0,255}$/;
-const TARGET_PATH=/^[A-Za-z_][A-Za-z0-9_.\-[\]]{0,255}$/;
-const CEF_ALIASES:Record<string,string>={src:'srcip',dst:'dstip',spt:'srcport',dpt:'dstport',act:'action'};
 
 export interface MultiPassRedactionProjection {
  contract:'parser-studio.visible-redaction-assessment.v0.1';
@@ -24,18 +14,9 @@ export interface MultiPassRedactionProjection {
  sourceExtractionPreserved:true;hiddenValueReconstruction:false;
 }
 
-export interface MultiPassDictionaryProjection {
- contract:'parser-studio.stellar-dictionary-projection.v0.1';
- dictionaryRevision:string;
- sourceUrls:string[];
- mapped:Array<{sourcePath:string;targetField:string;documentedType:string;
-  mappingClass:'EXACT_DICTIONARY_NAME'|'CEF_STANDARD_ALIAS'|'EXPLICIT_SOURCE_ALIAS';startByte:number;endByte:number}>;
- unmappedCount:number;issues:string[];
- automaticAliasInference:false;standardizedAliasMapping:true;sourceExtractionPreserved:true;
- nativeVerified:false;targetVerified:false;
-}
-
-/** Explicit opt-in local Multi-Pass source preview; no automatic source upload. */
+/** Explicit opt-in local Multi-Pass source preview; no automatic source upload. The preview states what was read
+ * from the source. It carries no Stellar field names: which official field a source field is, is decided by the
+ * candidate engine alone (normalizationCandidates.ts), which also decides the generated parser. */
 export interface MultiPassSourcePreview {
  contract:'parser-studio.multipass-source-preview.v0.1';
  status:'SOURCE_PARSED'|'PARTIAL'|'RAW_ONLY'|'STRUCTURED_EMPTY';
@@ -44,7 +25,6 @@ export interface MultiPassSourcePreview {
  spans:Array<{path:string;startByte:number;endByte:number}>;
  residuals:Array<{startByte:number;endByte:number}>;
  issues:string[];
- dictionary?:MultiPassDictionaryProjection;
  redaction?:MultiPassRedactionProjection;
  nativeVerified:false;targetVerified:false;
 }
@@ -55,58 +35,6 @@ export interface MultiPassBatchPreview {
  events:Array<{index:number;startByte:number;endByte:number;preview:MultiPassSourcePreview}>;
  separators:Array<{startByte:number;endByte:number;kind:'WHITESPACE'|'UTF8_BOM'|'SOURCE_METADATA'|'SOURCE_FRAMING'}>;
  nativeVerified:false;targetVerified:false;
-}
-function mappingMatchesContract(sourcePath:string,targetField:string,mappingClass:string):boolean{
- if(mappingClass==='EXACT_DICTIONARY_NAME')
-  return sourcePath===targetField||sourcePath===`body.${targetField}`;
- if(mappingClass==='EXPLICIT_SOURCE_ALIAS'){
-  return explicitPortSourceAlias(sourcePath,targetField);
- }
- if(mappingClass==='CEF_STANDARD_ALIAS'){
-  for(const prefix of ['cef_extension.','body.cef_extension.']){
-   if(sourcePath.startsWith(prefix))
-    return CEF_ALIASES[sourcePath.slice(prefix.length)]===targetField;
-  }
- }
- return false;
-}
-function verifyDictionary(raw:unknown,spans:MultiPassSourcePreview['spans'],size:number):
- MultiPassDictionaryProjection{
- if(!raw||typeof raw!=='object'||Array.isArray(raw))
-  throw new Error('Untrusted Stellar Dictionary projection.');
- const value=raw as Partial<MultiPassDictionaryProjection>;
- if(value.contract!=='parser-studio.stellar-dictionary-projection.v0.1'||
-  value.dictionaryRevision!==DICTIONARY_REVISION||
-  JSON.stringify(value.sourceUrls)!==JSON.stringify(DICTIONARY_URLS)||
-  !Array.isArray(value.mapped)||!Array.isArray(value.issues)||
-  !Number.isSafeInteger(value.unmappedCount)||value.unmappedCount!<0||
-  value.automaticAliasInference!==false||value.standardizedAliasMapping!==true||
-  value.sourceExtractionPreserved!==true||value.nativeVerified!==false||value.targetVerified!==false||
-  value.mapped.length+(value.unmappedCount??-1)!==spans.length||
-  value.mapped.length>1024||value.issues.length>32)
-  throw new Error('Untrusted Stellar Dictionary projection.');
- const spanKeys=new Set(spans.map(x=>x.path+'\0'+x.startByte+'\0'+x.endByte));
- const targets=new Set<string>();
- for(const item of value.mapped){
-  if(!item||typeof item!=='object'||Array.isArray(item)||
-   Object.prototype.hasOwnProperty.call(item,'value')||
-   typeof item.sourcePath!=='string'||!SOURCE_PATH.test(item.sourcePath)||
-   typeof item.targetField!=='string'||!TARGET_PATH.test(item.targetField)||
-   !DICTIONARY_TYPES.has(item.documentedType)||
-   !['EXACT_DICTIONARY_NAME','CEF_STANDARD_ALIAS','EXPLICIT_SOURCE_ALIAS'].includes(item.mappingClass)||
-   (item.mappingClass==='EXPLICIT_SOURCE_ALIAS'&&item.documentedType!=='integer')||
-   !mappingMatchesContract(item.sourcePath,item.targetField,item.mappingClass)||
-   !Number.isSafeInteger(item.startByte)||!Number.isSafeInteger(item.endByte)||
-   item.startByte<0||item.endByte>size||item.startByte>item.endByte||
-   !spanKeys.has(item.sourcePath+'\0'+item.startByte+'\0'+item.endByte)||
-   targets.has(item.targetField))
-   throw new Error('Untrusted Stellar Dictionary projection.');
-  targets.add(item.targetField);
- }
- if(value.issues.some(x=>typeof x!=='string'||x.length>160||
-   !/^[A-Za-z0-9_.:-]+$/.test(x)))
-  throw new Error('Untrusted Stellar Dictionary projection.');
- return value as MultiPassDictionaryProjection;
 }
 function visibleMarkerMatches(markerClass:string,token:string):boolean{
  const lower=token.toLocaleLowerCase('en-US');
@@ -199,8 +127,8 @@ async function verifySourcePreview(raw:string,value:Partial<MultiPassSourcePrevi
      !isUtf8ByteBoundary(originalBytes,item.endByte))
     throw new Error('Invalid Multi-Pass UTF-8 residual byte boundary.');
  }
- if(value.dictionary!==undefined)
-  value.dictionary=verifyDictionary(value.dictionary,value.spans,size);
+ // A field-mapping statement in a preview is not shown and not kept: only the candidate engine makes one.
+ delete (value as {dictionary?:unknown}).dictionary;
  if(value.redaction!==undefined)
   value.redaction=verifyRedaction(value.redaction,raw,value.spans,size);
  return value as MultiPassSourcePreview;

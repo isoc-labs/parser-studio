@@ -38,7 +38,9 @@ describe('vendor meaning is the same for every reading of one record',()=>{
     for(const mapping of [root,wrapped]){
       expect(mapping.hostname).toBeUndefined();
       expect(mapping.direction).toBeUndefined();
-      expect(mapping).toMatchObject({srcip:'srcip',dstip:'dstip',srcport:'srcport',dstport:'dstport',action:'action',url:'url'});
+      expect(mapping).toMatchObject({srcip:'srcip',dstip:'dstip',srcport:'srcport',dstport:'dstport',action:'action'});
+      // 2026-11-28 (independent audit of 6eba603, F-01): url left the automatic list; the requested URL keeps its own name.
+      expect(mapping.url).toBeUndefined();
     }
     expect(wrapped).toEqual(root);
   });

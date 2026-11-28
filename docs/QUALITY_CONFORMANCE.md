@@ -19,13 +19,17 @@ manifest as proof of NATIVE_CONFORMANT or TARGET_VERIFIED.
 
 - runtime/multipass/semantic-policy.v1.json is the versioned shared policy for
   reviewed protocol names, conservative L4 carriers and enforcement dispositions.
-  It ships alongside the Multi-Pass Python runtime.
+  The browser candidate engine is its only reader that decides a mapping; the
+  Multi-Pass Python runtime does not read it.
 - contracts/conformance-cases.v1.json contains independently-authored synthetic
   protocol, KV Unicode and bounded regex cases. It is never raw customer data.
 - src/conformanceCorpus20261107.test.ts validates candidate and Auto Parser
   semantics, typed source preservation and fixed-seed mutation tests.
-- tests/test_semantic_conformance_corpus.py validates Python dictionary
-  source accounting, vocabulary and protocol mapping against the same fixtures.
+- src/guided/autoApprovalContract20261128.test.ts runs the automatic-approval
+  contract: per listed field a valid, an invalid and an ambiguous sample whose
+  expected official fields come from the specification each case cites.
+- tests/test_semantic_conformance_corpus.py validates that the Python preview
+  reads the same fixtures, keeps every source value and names no Stellar field.
 - backend/test/canonical-conformance-native.test.ts checks native generated
   parser behavior and strict KV grammar in both Ruby template families.
 - scripts/verification/canonical-cross-engine.ts is the mandatory differential:

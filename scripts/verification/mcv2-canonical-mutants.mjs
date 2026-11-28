@@ -92,10 +92,15 @@ function check(mod){
   assert.equal(entry(occupied,'src_ip').reviewReasons.includes('EXISTING_TARGET_CONFLICT'),true);
   // Both ancestor and descendant target collisions must be recognized, not
   // only exact string identity; these are independent negative cases.
-  const ancestor=m(suite({host:{ip:'192.0.2.7'}}),draft([
-    {id:'parent',source:'old',target:'host',type:'string'},
+  // 2026-11-28 (independent audit of 6eba603, F-01): rule.name was the one nested official field the policy
+  // listed, and this case expected a collision with a mapping to its ancestor `rule`. A rule name is free text
+  // and is not proposed any more, so there is no official destination to collide with: the source is not
+  // suggested as official and reports no destination conflict.
+  const ancestor=m(suite({rule:{name:'allow-web'}}),draft([
+    {id:'parent',source:'old',target:'rule',type:'string'},
   ],{parent:'vendor_fields'}));
-  assert.equal(entry(ancestor,'host.ip').reviewReasons.includes('EXISTING_TARGET_CONFLICT'),true);
+  assert.notEqual(entry(ancestor,'rule.name').disposition,'SUGGESTED_OFFICIAL');
+  assert.equal(entry(ancestor,'rule.name').reviewReasons.includes('EXISTING_TARGET_CONFLICT'),false);
   const descendant=m(suite({src_ip:'192.0.2.8'}),draft([
     {id:'child',source:'old',target:'srcip.child',type:'string'},
   ],{child:'vendor_fields'}));

@@ -39,7 +39,9 @@ export interface CanonicalMappingPlan {
   /** Unknown/unsafe original paths are accounted separately by the source parser. */
   unaddressableValues:number;
 }
-const overlaps=(a:string,b:string)=>a===b||a.startsWith(b+'.')||b.startsWith(a+'.');
+// An official destination is a root-level field (the policy lists no nested name), so an existing mapping
+// occupies it when it writes that field or a member below it.
+const occupies=(existing:string,official:string)=>existing===official||existing.startsWith(official+'.');
 function sourceIdentity(rule:MappingRule):MappingOrigin{
   return rule.authoring?.version===1?rule.authoring.origin:'LEGACY_UNKNOWN';
 }
@@ -104,7 +106,7 @@ export function createCanonicalMappingPlan(
     const suggestion=vendor.get(source);
     const evidenceCandidate=candidate??diagnosticOfficial.get(source);
     const collision=Boolean(evidenceCandidate&&occupied.some(target=>
-      overlaps(target,evidenceCandidate.target)));
+      occupies(target,evidenceCandidate.target)));
     const approved=Boolean(candidate&&candidate.confidence==='HIGH'&&candidate.safeForBulk&&
       !candidate.when&&!collision);
     const reviewReasons:MappingReviewReason[]=[];

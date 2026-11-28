@@ -29,9 +29,11 @@ function extracted(raw:string){
   expect(result.errors).toEqual([]);
   return result.fields;
 }
+// The SD-PARAMs of a structured-data element are the pairs of the record for the reader that read them as such.
+const read=(...fields:Record<string,unknown>[])=>suggestNormalizationCandidatesFromSuite(
+  {events:fields.map(value=>({fields:value,effectiveFormat:'syslog_rfc5424'}))} as unknown as SuiteResult,[]);
 function candidates(...raw:string[]){
-  return suggestNormalizationCandidatesFromSuite(
-    {events:raw.map(item=>({fields:extracted(item)}))} as unknown as SuiteResult,[]);
+  return read(...raw.map(extracted));
 }
 describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence',()=>{
   it('maps the true IP tuple, transport protocol and rule name, leaving NAT and application names intact',()=>{
@@ -42,7 +44,6 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
       ['source-port','srcport','integer','top_fields'],
       ['destination-port','dstport','integer','top_fields'],
       ['protocol-id','proto','integer','top_fields'],
-      ['policy-name','rule.name','string','ns_fields'],
     ] as const;
     for(const [sourceField,target,type,group] of official){
       expect(suggestions).toEqual(expect.arrayContaining([
@@ -53,8 +54,11 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
     expect(suggestions.some(candidate=>candidate.source.endsWith('service-name'))).toBe(false);
     expect(suggestions.some(candidate=>candidate.source.includes('nat-source-address'))).toBe(false);
     expect(suggestions.some(candidate=>candidate.source.includes('nat-destination-address'))).toBe(false);
-    expect(suggestions.find(candidate=>candidate.source===prefix+'username'))
-      .toMatchObject({target:'username',confidence:'REVIEW',safeForBulk:false});
+    // 2026-11-28 (independent audit of 6eba603, F-01): policy-name -> rule.name was an automatic mapping and username a review proposal.
+    // Both are free text: nothing tells a right value from a wrong one, so neither is proposed from its name.
+    for(const name of ['policy-name','username'])
+      expect(suggestions.find(candidate=>candidate.source===prefix+name),name).toBeUndefined();
+    expect(suggestions.some(candidate=>['rule.name','username'].includes(candidate.target))).toBe(false);
   });
 
   it('maps exactly named port fields using validated integers even for an ICMP event',()=>{
@@ -74,8 +78,7 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
   it('applies the same named-port contract without a vendor-specific rule',()=>{
     const other=extracted(source('1','icmp','CREATE')
       .replace('junos@67.43.156.15','another@67.43.156.15'));
-    const accepted=suggestNormalizationCandidatesFromSuite(
-      {events:[{fields:other}]} as unknown as SuiteResult,[]);
+    const accepted=read(other);
     expect(accepted.find(c=>c.source===prefix+'source-port')).toMatchObject({
       target:'srcport',confidence:'HIGH',safeForBulk:true,
     });
@@ -104,13 +107,14 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
 
   });
 
-  it('offers sparse ICMP type only for manual review while preserving unrelated event types',()=>{
+  // Default deny, 2026-11-28: the policy does not list icmp_type, so the field is not proposed at all (it was
+  // offered for review while it was sparse).
+  it('does not propose an ICMP type while preserving unrelated event types',()=>{
     const s1=source('1','icmp','DENY').replace('service-name="icmp"',
       'service-name="icmp" icmp-type="8"');
     const suggestions=candidates(s1,source('6','junos-https','CREATE'));
-    const icmp=suggestions.find(item=>item.source===prefix+'icmp-type');
-    expect(icmp).toMatchObject({target:'icmp_type',confidence:'REVIEW',safeForBulk:false,
-      observed:1,total:2,type:'string'});
+    expect(suggestions.find(item=>item.source===prefix+'icmp-type')).toBeUndefined();
+    expect(suggestions.find(item=>item.source===prefix+'source-address')).toMatchObject({target:'srcip',confidence:'HIGH'});
   });
 
   it('keeps distinct competing structured-data elements review-only instead of overwriting the IP target',()=>{
@@ -118,8 +122,7 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
       element_1:{params:{'source-address':'10.0.0.1'}},
       element_2:{params:{'source-address':'198.51.100.21'}},
     }};
-    const suggestions=suggestNormalizationCandidatesFromSuite(
-      {events:[{fields}]} as unknown as SuiteResult,[]);
+    const suggestions=read(fields);
     expect(suggestions).toHaveLength(2);
     expect(suggestions.every(candidate=>candidate.target==='srcip'&&
       candidate.confidence==='REVIEW'&&!candidate.safeForBulk)).toBe(true);
@@ -146,15 +149,18 @@ describe('Juniper RFC5424 SD semantic mappings with Stellar 7.0 catalog evidence
     expect(official('destination-port')).toMatchObject({target:'dstport',type:'integer'});
     expect(official('destination-port').when).toBeUndefined();
     expect(official('protocol-id')).toMatchObject({target:'proto',type:'integer'});
-    expect(official('policy-name')).toMatchObject({target:'rule.name',type:'string'});
-    expect(result.draft.guided?.groups[official('policy-name').id]).toBe('ns_fields');
-    const vendor=result.draft.mappings.find(mapping=>mapping.source===prefix+'service-name');
-    expect(vendor).toBeDefined();
-    expect(result.draft.guided?.groups[vendor!.id]).toBe('vendor_fields');
+    // 2026-11-28 (independent audit of 6eba603, F-01): the policy name is kept as a vendor field (it was written to rule.name).
+    for(const name of ['service-name','policy-name']){
+      const vendor=result.draft.mappings.find(mapping=>mapping.source===prefix+name);
+      expect(vendor,name).toBeDefined();
+      expect(result.draft.guided?.groups[vendor!.id],name).toBe('vendor_fields');
+    }
+    expect(result.draft.mappings.some(mapping=>mapping.target==='rule.name')).toBe(false);
     expect(toBackendProject(result.draft)).toMatchObject({ok:true});
     const replay=preview(raw,result.draft);
     expect(replay.counts).toMatchObject({total:2,matched:2,extracted:2,normalized:2,failures:0});
     expect(replay.events[0].normalized).toMatchObject({srcip:'10.0.0.26',dstip:'67.43.156.13'});
-    expect(replay.events[0].normalized.rule).toMatchObject({name:'MgmtAccess-trust-cleanup'});
+    expect(replay.events[0].normalized.rule).toBeUndefined();
+    expect(JSON.stringify(replay.events[0].normalized)).toContain('MgmtAccess-trust-cleanup');
   });
 });

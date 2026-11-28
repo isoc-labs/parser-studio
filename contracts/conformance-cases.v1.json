@@ -222,5 +222,1240 @@
       "srcport": null,
       "dstport": 443
     }
-  ]
+  ],
+  "defaultDeny": [
+    {
+      "id": "score-value-0",
+      "field": "severity",
+      "value": "0",
+      "allow": false
+    },
+    {
+      "id": "score-value-2",
+      "field": "severity",
+      "value": "2",
+      "allow": false
+    },
+    {
+      "id": "score-value-6",
+      "field": "severity",
+      "value": "6",
+      "allow": false
+    },
+    {
+      "id": "score-value-10",
+      "field": "severity",
+      "value": "10",
+      "allow": false
+    },
+    {
+      "id": "score-value-11",
+      "field": "severity",
+      "value": "11",
+      "allow": false
+    },
+    {
+      "id": "score-value-15",
+      "field": "severity",
+      "value": "15",
+      "allow": false
+    },
+    {
+      "id": "score-value-55",
+      "field": "severity",
+      "value": "55",
+      "allow": false
+    },
+    {
+      "id": "score-value-80",
+      "field": "severity",
+      "value": "80",
+      "allow": false
+    },
+    {
+      "id": "score-value-100",
+      "field": "severity",
+      "value": "100",
+      "allow": false
+    },
+    {
+      "id": "deny-hostname",
+      "field": "hostname",
+      "value": "fw01",
+      "allow": false
+    },
+    {
+      "id": "deny-hostip",
+      "field": "hostip",
+      "value": "10.0.0.9",
+      "allow": false
+    },
+    {
+      "id": "deny-fidelity",
+      "field": "fidelity",
+      "value": "87",
+      "allow": false
+    },
+    {
+      "id": "deny-threat-score",
+      "field": "threat_score",
+      "value": "40",
+      "allow": false
+    },
+    {
+      "id": "deny-duration",
+      "field": "duration",
+      "value": "1500",
+      "allow": false
+    },
+    {
+      "id": "deny-file-size",
+      "field": "file_size",
+      "value": "1024",
+      "allow": false
+    },
+    {
+      "id": "deny-appid",
+      "field": "appid",
+      "value": "41",
+      "allow": false
+    },
+    {
+      "id": "deny-icmp-type",
+      "field": "icmp_type",
+      "value": "8",
+      "allow": false
+    },
+    {
+      "id": "deny-process-name",
+      "field": "process_name",
+      "value": "sshd",
+      "allow": false
+    },
+    {
+      "id": "deny-command",
+      "field": "command",
+      "value": "whoami",
+      "allow": false
+    },
+    {
+      "id": "deny-event-type",
+      "field": "event_type",
+      "value": "alert",
+      "allow": false
+    },
+    {
+      "id": "deny-direction",
+      "field": "direction",
+      "value": "inbound",
+      "allow": false
+    },
+    {
+      "id": "deny-event-id",
+      "field": "event_id",
+      "value": "4625",
+      "allow": false
+    },
+    {
+      "id": "declined-username",
+      "field": "username",
+      "value": "alice",
+      "allow": false
+    },
+    {
+      "id": "allow-action",
+      "field": "action",
+      "value": "deny",
+      "allow": true
+    },
+    {
+      "id": "declined-url",
+      "field": "url",
+      "value": "https://a.example/x",
+      "allow": false
+    },
+    {
+      "id": "allow-proto",
+      "field": "proto",
+      "value": "6",
+      "allow": true
+    },
+    {
+      "id": "allow-proto-name",
+      "field": "proto_name",
+      "value": "tcp",
+      "allow": true
+    },
+    {
+      "id": "allow-dstip",
+      "field": "dstip",
+      "value": "198.51.100.7",
+      "allow": true
+    },
+    {
+      "id": "deny-action-verb",
+      "field": "action",
+      "value": "login",
+      "allow": false
+    },
+    {
+      "id": "deny-proto-name-service",
+      "field": "proto_name",
+      "value": "https",
+      "allow": false
+    },
+    {
+      "id": "declined-vlan",
+      "field": "vlan",
+      "value": "120",
+      "allow": false
+    },
+    {
+      "id": "declined-srcmac",
+      "field": "srcmac",
+      "value": "02:00:00:00:00:01",
+      "allow": false
+    },
+    {
+      "id": "allow-timestamp",
+      "field": "timestamp",
+      "value": "2026-11-27T10:00:00Z",
+      "allow": true
+    }
+  ],
+  "memberOfObject": [
+    {
+      "id": "member-translated-address",
+      "record": {
+        "xlate": {
+          "srcip": "203.0.113.7"
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "xlate.srcip"
+    },
+    {
+      "id": "member-port-label",
+      "record": {
+        "event": {
+          "destination-port": 10400
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "event.destination-port"
+    },
+    {
+      "id": "member-body-object",
+      "record": {
+        "body": {
+          "srcip": "203.0.113.7",
+          "action": "deny"
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "body.srcip"
+    },
+    {
+      "id": "member-body-action",
+      "record": {
+        "body": {
+          "srcip": "203.0.113.7",
+          "action": "deny"
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "body.action"
+    },
+    {
+      "id": "member-user",
+      "record": {
+        "target": {
+          "username": "alice"
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "target.username"
+    },
+    {
+      "id": "member-url",
+      "record": {
+        "referrer": {
+          "url": "https://a.example/x"
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "referrer.url"
+    },
+    {
+      "id": "member-sd-shaped",
+      "record": {
+        "syslog": {
+          "structured_data": {
+            "x": {
+              "source-port": 594
+            }
+          }
+        },
+        "dstip": "198.51.100.2"
+      },
+      "path": "syslog.structured_data.x.source-port"
+    }
+  ],
+  "autoApprovalContract": {
+    "retained": [
+      "srcip",
+      "dstip",
+      "srcport",
+      "dstport",
+      "proto",
+      "proto_name",
+      "action",
+      "timestamp"
+    ],
+    "notAutomatic": [
+      "srcmac",
+      "vlan",
+      "url",
+      "username",
+      "rule.name"
+    ],
+    "cases": [
+      {
+        "id": "srcip-valid-ipv4",
+        "field": "srcip",
+        "kind": "valid",
+        "records": [
+          {
+            "srcip": "192.0.2.10",
+            "note": "a"
+          },
+          {
+            "srcip": "192.0.2.11",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "srcip": "srcip"
+        },
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "srcip-valid-ipv6",
+        "field": "srcip",
+        "kind": "valid",
+        "records": [
+          {
+            "src_ip": "2001:db8::10",
+            "note": "a"
+          },
+          {
+            "src_ip": "2001:db8::11",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "src_ip": "srcip"
+        },
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "srcip-invalid-octet",
+        "field": "srcip",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcip": "192.0.2.300",
+            "note": "a"
+          },
+          {
+            "srcip": "192.0.2.11",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "srcip-invalid-name",
+        "field": "srcip",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcip": "gateway-a",
+            "note": "a"
+          },
+          {
+            "srcip": "gateway-b",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "srcip-invalid-with-port",
+        "field": "srcip",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcip": "192.0.2.10:51544",
+            "note": "a"
+          },
+          {
+            "srcip": "192.0.2.11:51545",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "srcip-ambiguous-two-sources",
+        "field": "srcip",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "src_ip": "192.0.2.10",
+            "source_ip": "203.0.113.20"
+          },
+          {
+            "src_ip": "192.0.2.11",
+            "source_ip": "203.0.113.21"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: no semantic conflict (two fields claim the source role)"
+      },
+      {
+        "id": "srcip-ambiguous-translated",
+        "field": "srcip",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "xlate": {
+              "srcip": "203.0.113.5"
+            },
+            "note": "a"
+          },
+          {
+            "xlate": {
+              "srcip": "203.0.113.6"
+            },
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: valid source context (the address of a translation object is not the original endpoint)"
+      },
+      {
+        "id": "dstip-valid-ipv4",
+        "field": "dstip",
+        "kind": "valid",
+        "records": [
+          {
+            "dst_ip": "198.51.100.20",
+            "note": "a"
+          },
+          {
+            "dst_ip": "198.51.100.21",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "dst_ip": "dstip"
+        },
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "dstip-valid-ipv6",
+        "field": "dstip",
+        "kind": "valid",
+        "records": [
+          {
+            "dstip": "2001:db8:1::20",
+            "note": "a"
+          },
+          {
+            "dstip": "2001:db8:1::21",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "dstip": "dstip"
+        },
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "dstip-invalid-hostname",
+        "field": "dstip",
+        "kind": "invalid",
+        "records": [
+          {
+            "dstip": "www.example.test",
+            "note": "a"
+          },
+          {
+            "dstip": "mail.example.test",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "dstip-invalid-prefix",
+        "field": "dstip",
+        "kind": "invalid",
+        "records": [
+          {
+            "dstip": "198.51.100.0/24",
+            "note": "a"
+          },
+          {
+            "dstip": "198.51.100.21",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 791 (IPv4 dotted decimal, each octet 0-255); RFC 4291 section 2.2 (IPv6 text form)"
+      },
+      {
+        "id": "dstip-ambiguous-two-sources",
+        "field": "dstip",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "dst_ip": "198.51.100.20",
+            "destination_ip": "203.0.113.40"
+          },
+          {
+            "dst_ip": "198.51.100.21",
+            "destination_ip": "203.0.113.41"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: no semantic conflict (two fields claim the destination role)"
+      },
+      {
+        "id": "dstip-ambiguous-member",
+        "field": "dstip",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "nat": {
+              "dstip": "203.0.113.9"
+            },
+            "note": "a"
+          },
+          {
+            "nat": {
+              "dstip": "203.0.113.10"
+            },
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: valid source context (a member of a translation object)"
+      },
+      {
+        "id": "srcport-valid-tcp",
+        "field": "srcport",
+        "kind": "valid",
+        "records": [
+          {
+            "srcport": 51544,
+            "dstport": 443,
+            "proto": 6
+          },
+          {
+            "srcport": 40022,
+            "dstport": 22,
+            "proto": 6
+          }
+        ],
+        "official": {
+          "srcport": "srcport",
+          "dstport": "dstport",
+          "proto": "proto"
+        },
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "srcport-invalid-range",
+        "field": "srcport",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcport": 70000,
+            "note": "a"
+          },
+          {
+            "srcport": 51544,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "srcport-invalid-name",
+        "field": "srcport",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcport": "https",
+            "note": "a"
+          },
+          {
+            "srcport": "ssh",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "srcport-ambiguous-server-port",
+        "field": "srcport",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "sport": 443,
+            "cport": 51000
+          },
+          {
+            "sport": 443,
+            "cport": 51001
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: no semantic conflict (sport beside a client port names the server side; W3C s-port)"
+      },
+      {
+        "id": "srcport-ambiguous-icmp",
+        "field": "srcport",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "srcport": 8,
+            "dstport": 0,
+            "proto": 1
+          },
+          {
+            "srcport": 0,
+            "dstport": 0,
+            "proto": 1
+          }
+        ],
+        "official": {
+          "proto": "proto"
+        },
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP); RFC 792 (ICMP has a type and a code, no ports)"
+      },
+      {
+        "id": "srcport-ambiguous-client-and-server-port",
+        "field": "srcport",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "src": "192.0.2.1",
+            "dst": "198.51.100.2",
+            "cpt": 50123,
+            "spt": 443,
+            "proto": "TCP"
+          }
+        ],
+        "official": {
+          "src": "srcip",
+          "dst": "dstip",
+          "proto": "proto_name"
+        },
+        "spec": "ArcSight CEF defines spt as the source port. Imperva Cloud WAF writes the client port as cpt and uses spt for the port of the server (Imperva Cloud Application Security, Log File Structure: cpt - the client port used to communicate the request; spt - the port of the server). A record that carries cpt beside spt follows that usage, so spt is not the source port of src; both ports keep their names. (Independent audit of 6eba603, F-02.)"
+      },
+      {
+        "id": "dstport-valid-udp",
+        "field": "dstport",
+        "kind": "valid",
+        "records": [
+          {
+            "dst_port": 53,
+            "src_port": 40001,
+            "proto": 17
+          },
+          {
+            "dst_port": 123,
+            "src_port": 40002,
+            "proto": 17
+          }
+        ],
+        "official": {
+          "dst_port": "dstport",
+          "src_port": "srcport",
+          "proto": "proto"
+        },
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "dstport-invalid-negative",
+        "field": "dstport",
+        "kind": "invalid",
+        "records": [
+          {
+            "dstport": -1,
+            "note": "a"
+          },
+          {
+            "dstport": 443,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "dstport-invalid-text",
+        "field": "dstport",
+        "kind": "invalid",
+        "records": [
+          {
+            "dstport": "443/tcp",
+            "note": "a"
+          },
+          {
+            "dstport": "80/tcp",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP)"
+      },
+      {
+        "id": "dstport-ambiguous-icmp-name",
+        "field": "dstport",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "dstport": 3,
+            "proto_name": "icmp"
+          },
+          {
+            "dstport": 1,
+            "proto_name": "icmp"
+          }
+        ],
+        "official": {
+          "proto_name": "proto_name"
+        },
+        "spec": "RFC 6335 section 6 (port numbers 0-65535, defined for TCP, UDP, SCTP and DCCP); RFC 792"
+      },
+      {
+        "id": "proto-valid-numbers",
+        "field": "proto",
+        "kind": "valid",
+        "records": [
+          {
+            "proto": 6,
+            "note": "a"
+          },
+          {
+            "proto": 17,
+            "note": "b"
+          },
+          {
+            "proto": 1,
+            "note": "c"
+          }
+        ],
+        "official": {
+          "proto": "proto"
+        },
+        "spec": "IANA Assigned Internet Protocol Numbers (8-bit field of RFC 791: 0-255)"
+      },
+      {
+        "id": "proto-invalid-range",
+        "field": "proto",
+        "kind": "invalid",
+        "records": [
+          {
+            "proto": 256,
+            "note": "a"
+          },
+          {
+            "proto": 6,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IANA Assigned Internet Protocol Numbers (8-bit field of RFC 791: 0-255)"
+      },
+      {
+        "id": "proto-invalid-negative",
+        "field": "proto",
+        "kind": "invalid",
+        "records": [
+          {
+            "proto": -6,
+            "note": "a"
+          },
+          {
+            "proto": -17,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IANA Assigned Internet Protocol Numbers (8-bit field of RFC 791: 0-255)"
+      },
+      {
+        "id": "proto-ambiguous-holds-names",
+        "field": "proto",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "proto": "tcp",
+            "note": "a"
+          },
+          {
+            "proto": "udp",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "proto": "proto_name"
+        },
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\" (a field called proto whose values are protocol names holds the name)"
+      },
+      {
+        "id": "proto-ambiguous-application",
+        "field": "proto",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "proto": "https",
+            "note": "a"
+          },
+          {
+            "proto": "dns",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\" (an application protocol is neither the number nor one of the four names)"
+      },
+      {
+        "id": "proto_name-valid",
+        "field": "proto_name",
+        "kind": "valid",
+        "records": [
+          {
+            "proto_name": "TCP",
+            "note": "a"
+          },
+          {
+            "proto_name": "udp",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "proto_name": "proto_name"
+        },
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\""
+      },
+      {
+        "id": "proto_name-invalid-application",
+        "field": "proto_name",
+        "kind": "invalid",
+        "records": [
+          {
+            "proto_name": "HTTPS",
+            "note": "a"
+          },
+          {
+            "proto_name": "TCP",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\""
+      },
+      {
+        "id": "proto_name-invalid-number",
+        "field": "proto_name",
+        "kind": "invalid",
+        "records": [
+          {
+            "proto_name": "6",
+            "note": "a"
+          },
+          {
+            "proto_name": "17",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\""
+      },
+      {
+        "id": "proto_name-ambiguous-mixed",
+        "field": "proto_name",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "protocol": "tcp",
+            "note": "a"
+          },
+          {
+            "protocol": "ssl",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, proto_name: \"Can be TCP, UDP, ICMP, or IGMP\" (one application name among transport names)"
+      },
+      {
+        "id": "action-valid",
+        "field": "action",
+        "kind": "valid",
+        "records": [
+          {
+            "action": "allow",
+            "note": "a"
+          },
+          {
+            "action": "deny",
+            "note": "b"
+          },
+          {
+            "action": "block",
+            "note": "c"
+          }
+        ],
+        "official": {
+          "action": "action"
+        },
+        "spec": "Stellar Cyber 7.0 dictionary, action: \"The action to be taken. Examples are allow or block\""
+      },
+      {
+        "id": "action-invalid-verbs",
+        "field": "action",
+        "kind": "invalid",
+        "records": [
+          {
+            "action": "login",
+            "note": "a"
+          },
+          {
+            "action": "logout",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, action: \"The action to be taken. Examples are allow or block\" (a login is an event, not an action taken on traffic)"
+      },
+      {
+        "id": "action-invalid-number",
+        "field": "action",
+        "kind": "invalid",
+        "records": [
+          {
+            "action": 1,
+            "note": "a"
+          },
+          {
+            "action": 0,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, action: \"The action to be taken. Examples are allow or block\""
+      },
+      {
+        "id": "action-ambiguous-mixed",
+        "field": "action",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "action": "allow",
+            "note": "a"
+          },
+          {
+            "action": "close",
+            "note": "b"
+          },
+          {
+            "action": "deny",
+            "note": "c"
+          }
+        ],
+        "official": {},
+        "spec": "Stellar Cyber 7.0 dictionary, action: \"The action to be taken. Examples are allow or block\" (a session-end verb among enforcement outcomes)"
+      },
+      {
+        "id": "timestamp-valid-utc",
+        "field": "timestamp",
+        "kind": "valid",
+        "records": [
+          {
+            "timestamp": "2026-11-28T10:00:00Z",
+            "note": "a"
+          },
+          {
+            "timestamp": "2026-11-28T10:00:01Z",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "timestamp": "timestamp"
+        },
+        "spec": "RFC 3339 section 5.6 (date-time with a time offset)"
+      },
+      {
+        "id": "timestamp-valid-offset",
+        "field": "timestamp",
+        "kind": "valid",
+        "records": [
+          {
+            "event_time": "2026-11-28T19:00:00+09:00",
+            "note": "a"
+          },
+          {
+            "event_time": "2026-11-28T19:00:01+09:00",
+            "note": "b"
+          }
+        ],
+        "official": {
+          "event_time": "timestamp"
+        },
+        "spec": "RFC 3339 section 5.6 (date-time with a time offset)"
+      },
+      {
+        "id": "timestamp-invalid-no-zone",
+        "field": "timestamp",
+        "kind": "invalid",
+        "records": [
+          {
+            "timestamp": "2026-11-28 10:00:00",
+            "note": "a"
+          },
+          {
+            "timestamp": "2026-11-28 10:00:01",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 3339 section 5.6 (date-time with a time offset) (no time offset: the zone would be assumed)"
+      },
+      {
+        "id": "timestamp-invalid-epoch",
+        "field": "timestamp",
+        "kind": "invalid",
+        "records": [
+          {
+            "timestamp": 1795852108,
+            "note": "a"
+          },
+          {
+            "timestamp": 1795852109,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 3339 section 5.6 (date-time with a time offset) (a number does not state its unit or epoch)"
+      },
+      {
+        "id": "timestamp-invalid-calendar",
+        "field": "timestamp",
+        "kind": "invalid",
+        "records": [
+          {
+            "timestamp": "2026-02-30T10:00:00Z",
+            "note": "a"
+          },
+          {
+            "timestamp": "2026-11-28T10:00:01Z",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 3339 section 5.6 (date-time with a time offset) (30 February does not exist)"
+      },
+      {
+        "id": "timestamp-ambiguous-two-times",
+        "field": "timestamp",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "timestamp": "2026-11-28T10:00:00Z",
+            "event_time": "2026-11-28T09:59:58Z"
+          },
+          {
+            "timestamp": "2026-11-28T10:00:01Z",
+            "event_time": "2026-11-28T09:59:59Z"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: no semantic conflict (two fields claim the time of the event)"
+      },
+      {
+        "id": "timestamp-ambiguous-object-time",
+        "field": "timestamp",
+        "kind": "ambiguous",
+        "records": [
+          {
+            "file": {
+              "timestamp": "2020-01-01T00:00:00Z"
+            },
+            "note": "a"
+          },
+          {
+            "file": {
+              "timestamp": "2020-01-02T00:00:00Z"
+            },
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Owner contract: valid source context (the creation time of an object is not the time of the event)"
+      },
+      {
+        "id": "srcmac-not-automatic-valid-looking",
+        "field": "srcmac",
+        "kind": "valid",
+        "records": [
+          {
+            "srcmac": "02:00:00:00:00:01",
+            "note": "a"
+          },
+          {
+            "srcmac": "02:00:00:00:00:02",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IEEE 802 (48-bit address, six octets in hexadecimal); not approved automatically: the shared value contract has no MAC domain"
+      },
+      {
+        "id": "srcmac-not-automatic-invalid",
+        "field": "srcmac",
+        "kind": "invalid",
+        "records": [
+          {
+            "srcmac": "not-a-mac-1",
+            "note": "a"
+          },
+          {
+            "srcmac": "not-a-mac-2",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IEEE 802 (48-bit address, six octets in hexadecimal)"
+      },
+      {
+        "id": "vlan-not-automatic-valid-looking",
+        "field": "vlan",
+        "kind": "valid",
+        "records": [
+          {
+            "vlan": 101,
+            "note": "a"
+          },
+          {
+            "vlan": 102,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IEEE 802.1Q (12-bit VLAN identifier, 1-4094 usable); not approved automatically: the shared value contract has no VLAN identifier domain"
+      },
+      {
+        "id": "vlan-not-automatic-invalid",
+        "field": "vlan",
+        "kind": "invalid",
+        "records": [
+          {
+            "vlan": 5001,
+            "note": "a"
+          },
+          {
+            "vlan": 5002,
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "IEEE 802.1Q (12-bit VLAN identifier, 1-4094 usable)"
+      },
+      {
+        "id": "url-not-automatic-valid-looking",
+        "field": "url",
+        "kind": "valid",
+        "records": [
+          {
+            "url": "https://example.test/1",
+            "note": "a"
+          },
+          {
+            "url": "https://example.test/2",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 3986 section 4.1 (a relative reference may be any path text; a URL has several written forms); not approved automatically"
+      },
+      {
+        "id": "url-not-automatic-invalid",
+        "field": "url",
+        "kind": "invalid",
+        "records": [
+          {
+            "url": "not-a-url-1",
+            "note": "a"
+          },
+          {
+            "url": "not-a-url-2",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "RFC 3986 section 4.1 (a relative reference may be any path text; a URL has several written forms)"
+      },
+      {
+        "id": "username-not-automatic",
+        "field": "username",
+        "kind": "valid",
+        "records": [
+          {
+            "username": "jkim",
+            "note": "a"
+          },
+          {
+            "username": "mlee",
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Free text: no value can be shown to be wrong; not approved automatically"
+      },
+      {
+        "id": "rule.name-not-automatic",
+        "field": "rule.name",
+        "kind": "valid",
+        "records": [
+          {
+            "rule": {
+              "name": "allow-web"
+            },
+            "note": "a"
+          },
+          {
+            "rule": {
+              "name": "allow-dns"
+            },
+            "note": "b"
+          }
+        ],
+        "official": {},
+        "spec": "Free text: no value can be shown to be wrong; not approved automatically"
+      }
+    ]
+  }
 }

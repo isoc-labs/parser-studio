@@ -32,9 +32,34 @@ describe('Canonical conformance contract — deterministic browser and authored 
     expect(policy.contract).toBe('parser-studio.semantic-policy.v1');
     expect(policy.transportPortProtocols.numeric).toEqual([6,17]);
     const ids=[...corpus.portEvidence,...corpus.explicitPortAliasEvidence,
-      ...corpus.kvWhitespace,...corpus.regexSafety].map(x=>x.id);
+      ...corpus.kvWhitespace,...corpus.regexSafety,...corpus.defaultDeny,...corpus.memberOfObject].map(x=>x.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.length).toBeGreaterThanOrEqual(30);
+  });
+  // Default deny: a field is official from its name only when the shared policy lists it (and its value passes
+  // the protections). 2026-11-28 (independent audit of 6eba603, F-01): username, url, vlan and srcmac are refusals now - a name and a
+  // data type do not tell their right values from wrong ones (cases declined-*); the local Python preview decides
+  // no mapping any more and only keeps the values of these cases (tests/test_semantic_conformance_corpus.py).
+  it.each(corpus.defaultDeny)('$id: official from the name only when the policy lists the field',entry=>{
+    const candidates=suggestNormalizationCandidates({[entry.field]:entry.value,srcip:'192.0.2.1'},[]);
+    const official=candidates.filter(item=>item.confidence==='HIGH'&&item.safeForBulk).map(item=>item.target);
+    expect(official.includes(entry.field),entry.id).toBe(entry.allow);
+    expect(official,entry.id).toContain('srcip');
+    if(entry.allow)expect(Object.keys(policy.autoApprovedTargets),entry.id).toContain(entry.field);
+  });
+  it.each(corpus.memberOfObject)('$id: a member of an object of the record is not a field of the record',entry=>{
+    const official=suggestNormalizationCandidates(entry.record as Record<string,unknown>,[],'json')
+      .map(item=>[item.source,item.target]);
+    expect(official,entry.id).toEqual([['dstip','dstip']]);
+  });
+  it('covers every field the policy lists or records as left out, in the shared cases',()=>{
+    const fields=new Set(corpus.defaultDeny.map(entry=>entry.field));
+    // srcip stands beside every case; the ports have their own cases (portEvidence).
+    for(const name of Object.keys(policy.autoApprovedTargets).filter(name=>!['srcip','srcport','dstport'].includes(name)))
+      expect(fields,name).toContain(name);
+    for(const name of ['hostname','hostip','severity','fidelity','duration','icmp_type','event_type',
+      'username','url','vlan','srcmac'])
+      expect(fields,name).toContain(name);
   });
   it.each(corpus.portEvidence)('$id: no unsupported protocol creates automatic ports',
     entry=>{

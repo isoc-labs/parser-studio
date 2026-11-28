@@ -94,7 +94,8 @@ test.describe('actual published Parser Studio documentation practice corpus',()=
           const mapped=(suffix:string)=>result.find(x=>x.source==='syslog_sd.element_1.params.'+suffix);
           expect(mapped('source-address')).toMatchObject({target:'srcip',group:'official'});
           expect(mapped('destination-address')).toMatchObject({target:'dstip',group:'official'});
-          expect(mapped('policy-name')).toMatchObject({target:'rule.name',group:'official'});
+          // Final closure 2026-11-28 (independent audit of 6eba603, F-01): the policy name is free text and keeps its name (it was rule.name).
+          expect(mapped('policy-name')).toMatchObject({target:'policy-name',group:'vendor'});
           expect(mapped('protocol-id')).toMatchObject({target:'proto',group:'official'});
           expect(mapped('nat-source-address')?.group).toBe('vendor');
           expect(mapped('service-name')?.group).toBe('vendor');
