@@ -96,6 +96,8 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
       '. Every value is kept in its original order and none is overwritten, but parser files are not created automatically while a field is repeated.';
   }
   const known:Record<string,string>={
+    FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
+    FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
     FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE:'A system journal entry has an invalid or repeated field; it was retained for manual review.',
     FRAMING_JOURNAL_MESSAGE_MISSING:'A journal entry lacks the expected MESSAGE field, so its completeness is not verified.',
@@ -134,6 +136,10 @@ function leefHeaderNeedsReview(preview:MultiPassSourcePreview,raw=''):boolean{
       'LEEF_VERSION_UNSUPPORTED','LEEF_VERSION_INVALID',
     ].includes(issue));
 }
+function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
+  return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
+    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED');
+}
 function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(preview.syntax==='ZEEK_TSV_DECLARED')return 'Zeek data row with declared columns';
   if(preview.syntax==='W3C_EFL_DECLARED')return 'W3C data row with declared columns';
@@ -155,9 +161,14 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(syntax.includes('KV'))return 'key/value fields';
   return 'security log structure';
 }
-function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split';label:string;text:string}{
+function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split'|'source';label:string;text:string}{
   const syntax=preview.syntax.toUpperCase();
   const issues=preview.issues.join(' ').toUpperCase();
+  if(needsFreshTransportSample(preview))return {
+    kind:'source',
+    label:'Upload a fresh log export',
+    text:'Export a fresh sample with complete messages, upload it, then select Analyze Logs. Your original sample has not been changed.',
+  };
   if(syntax.includes('LEEF_2_IMPLICIT_TAB'))return {
     kind:'leef',
     label:'Review the LEEF delimiter before creating parser files',
@@ -323,7 +334,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const textRecovery=Boolean(current&&!parserRuleReviewRequired&&rec&&
     (rec.kind==='message'||rec.kind==='text'||
       (rec.kind==='assisted'&&current.event.preview.syntax.includes('GENERIC_'))));
-  const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split';
+  const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
   const genericStructuralCandidate=current&&draft&&onApplyCandidate?
@@ -413,9 +424,10 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
       </label>}
       <h3>{parserRuleReviewRequired
         ?'Fields extracted — parser rule needs review'
-        :problemTitle(current.event.preview)}</h3>
+        :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
       <p>{parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
+        :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered
           ?', but this event still needs a fix. Fix it, or create the parser for the readable events below; this event is then left out and never shown as parsed.'
           :', but it will not let you continue until the remaining review is resolved.'}</>}</p>
@@ -486,12 +498,12 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
           onClick={preserveSourceMetadata}>
           Keep the affected header/time value as text
         </button>}
-        {rec?.kind!=='split'&&<button type="button" className={rec?.kind==='csv'||metadataPreserveEligible||genericStructuralPreserveEligible?'':'auto-parser-primary'} disabled={promptBusy}
+        {rec?.kind!=='split'&&rec?.kind!=='source'&&<button type="button" className={rec?.kind==='csv'||metadataPreserveEligible||genericStructuralPreserveEligible?'':'auto-parser-primary'} disabled={promptBusy}
           onClick={()=>void openPrompt()}>
           <Bot size={16}/> {promptBusy?'Preparing…':rec?.kind==='metadata'?'Review with ChatGPT':'Fix with ChatGPT'}
         </button>}
       </div>
-      {promptOpen&&<div className="beginner-chatgpt" aria-label="ChatGPT repair prompt">
+      {promptOpen&&rec?.kind!=='source'&&<div className="beginner-chatgpt" aria-label="ChatGPT repair prompt">
         <strong>1. Copy this prompt to ChatGPT</strong>
         <p className="auto-parser-warning" role="note">
           This prompt may include your complete original log input, not just the selected

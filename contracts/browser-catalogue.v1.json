@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/blocked-transport.spec.ts",
+      "title": "GELF TCP keeps a malformed middle record in the original blocked stream",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/blocked-transport.spec.ts",
+      "title": "RFC6587 keeps a truncated final octet-counted message in the original blocked stream",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/declared-header-edge.spec.ts",
       "title": "W3C header changes and malformed row widths preserve distinct source evidence",
       "disposition": "REQUIRED"
