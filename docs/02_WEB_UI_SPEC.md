@@ -64,10 +64,10 @@ a static source match. Changes to the public stage order or exposed capabilities
 must update this specification and applicable independent tests together.
 
 
+<!-- requirement: PS-013 -->
 ### Sample verdict and required outputs
 
-The browser result separates structural parsing, required standard output, and
-live target evidence. An existing mapping passing type/collision checks does
+Sample verdicts distinguish structural parsing, required standard output, and live target evidence. An existing mapping passing type/collision checks does
 not imply that a required field appears. Vendor fields are preserved under
 their own namespace and never count as standard fields. Required output
 checking is opt-in; the denominator includes all events in the current sample
