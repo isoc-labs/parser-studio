@@ -28,6 +28,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-value.spec.ts",
+      "title": "an emitted zero port is distinct from an absent output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-value.spec.ts",
+      "title": "invalid observed port stays review-only and cannot satisfy a required output",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-verdict.spec.ts",
       "title": "distinguish vendor preservation, required-field coverage and complete output",
       "disposition": "REQUIRED"
