@@ -56,3 +56,24 @@ for(const f of fixtures){
     });
   }
 }
+
+test('one BOM-framed uploaded event without newline uses batch framing',async({page})=>{
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const raw=String.fromCharCode(0xfeff)+
+    'CEF:0|Example|PolicyMonitor|3.2|1007|Policy decision|3|src=192.0.2.71 dst=198.51.100.74 act=allow msg=검증';
+  await page.getByLabel('Auto Parser file upload').setInputFiles({
+    name:'single-cef.log',mimeType:'text/plain',buffer:Buffer.from(raw,'utf8'),
+  });
+  await expect(page.getByText('single-cef.log · Maximum 64 KiB / 500 events')).toBeVisible();
+  const analyzed=page.waitForResponse(response=>
+    response.request().method()==='POST'&&response.url().includes('/api/v1/multipass/preview'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const response=await analyzed;
+  expect(response.request().postDataJSON().raw).toBe(raw);
+  expect(new URL(response.url()).pathname).toBe('/api/v1/multipass/preview-batch');
+  expect(await response.json()).toMatchObject({eventCount:1,sourceBytes:Buffer.byteLength(raw,'utf8'),
+    events:[{startByte:3,preview:{status:'SOURCE_PARSED',syntax:'CEF'}}],
+    separators:[{startByte:0,endByte:3,kind:'UTF8_BOM'}]});
+  await expect(page.getByLabel('Beginner analysis summary')).toContainText('1 of 1 log event structurally parsed');
+});

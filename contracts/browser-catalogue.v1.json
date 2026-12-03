@@ -23,6 +23,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "one BOM-framed uploaded event without newline uses batch framing",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-verdict.spec.ts",
       "title": "distinguish vendor preservation, required-field coverage and complete output",
       "disposition": "REQUIRED"

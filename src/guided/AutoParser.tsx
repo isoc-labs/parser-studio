@@ -673,7 +673,7 @@ export default function AutoParser({
   try{
    let review:MultiPassReview;
    if(original.includes('\n')||original.includes('\r')||original.includes('\0')||
-      original.startsWith('\x1e')||/^[1-9][0-9]{0,5} /.test(original)){
+      original.startsWith('\x1e')||original.startsWith('\ufeff')||/^[1-9][0-9]{0,5} /.test(original)){
     const result=await requestMultiPassBatchPreview(original,fetch,options);
     review={raw:original,metadataLines:result.separators.filter(item=>item.kind==='SOURCE_METADATA').length,transportFramingParts:result.separators.filter(item=>item.kind==='SOURCE_FRAMING').length,events:result.events.map(item=>({
      startByte:item.startByte,endByte:item.endByte,preview:item.preview,
