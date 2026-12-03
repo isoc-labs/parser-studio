@@ -93,6 +93,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-delayed.spec.ts",
+      "title": "late source analysis cannot replace the newer sample verdict",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-leef.spec.ts",
       "title": "wrapped multilingual LEEF keeps source spans and identifies a missing output",
       "disposition": "REQUIRED"
