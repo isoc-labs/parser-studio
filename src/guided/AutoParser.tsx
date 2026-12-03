@@ -43,7 +43,7 @@ import SampleUnionReview from './SampleUnionReview';
 import ReviewedEventProfilesPanel from './ReviewedEventProfilesPanel';
 import NamedLogTypesPanel from './NamedLogTypesPanel';
 import NamedLogTypeReview from './NamedLogTypeReview';
-import {analyzeNamedLogs,validateNamedLogs,type NamedLogType} from './namedLogTypes';
+import {analyzeNamedLogs,namedFileMarkerLines,previewNamedFileGroups,validateNamedLogs,type NamedLogType} from './namedLogTypes';
 import {originalContainerCompilerGate} from './sourceContainerCompilerGate';
 import DeclaredRelayProfilePanel from './DeclaredRelayProfilePanel';
 import BeginnerAnalysisPanel from './BeginnerAnalysisPanel';
@@ -672,9 +672,11 @@ export default function AutoParser({
     onPhase:(phase:'analyzing'|'validating')=>analysisRun.setPhase(run,phase)};
   try{
    let review:MultiPassReview;
-   if(original.includes('\n')||original.includes('\r')||original.includes('\0')||
+   const splitNamed=Boolean(namedLogTypes&&namedFileMarkerLines(namedLogTypes,original).length);
+   if(splitNamed||original.includes('\n')||original.includes('\r')||original.includes('\0')||
       original.startsWith('\x1e')||original.startsWith('\ufeff')||/^[1-9][0-9]{0,5} /.test(original)){
-    const result=await requestMultiPassBatchPreview(original,fetch,options);
+    const result=splitNamed&&namedLogTypes?await previewNamedFileGroups(namedLogTypes,original,options):
+      await requestMultiPassBatchPreview(original,fetch,options);
     review={raw:original,metadataLines:result.separators.filter(item=>item.kind==='SOURCE_METADATA').length,transportFramingParts:result.separators.filter(item=>item.kind==='SOURCE_FRAMING').length,events:result.events.map(item=>({
      startByte:item.startByte,endByte:item.endByte,preview:item.preview,
     }))};
@@ -704,8 +706,11 @@ export default function AutoParser({
      // The main parsed-completely summary is the single beginner status.
      setMultiPassNotice('');
    }
-  }catch{
-   if(analysisRun.isCurrent(run))setMultiPassNotice(ANALYSIS_UNAVAILABLE_NOTICE);
+  }catch(error){
+   if(analysisRun.isCurrent(run))setMultiPassNotice(
+     error instanceof Error&&error.message==='NAMED_SAMPLE_EVENT_LIMIT'
+       ?'The combined sample has more than 500 events. Reduce the named samples and try again.'
+       :ANALYSIS_UNAVAILABLE_NOTICE);
   }finally{analysisRun.finish(run);}
  }
  const multiPassDerived=useMemo(()=>{

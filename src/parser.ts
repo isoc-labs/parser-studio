@@ -221,10 +221,10 @@ export function splitEvents(input: string, boundary: EventBoundary = 'single-lin
   return records;
 }
 
-function processEvent(raw: string, line: number, index: number, draft: ParserDraft, boundary: EventBoundary = 'single-line'): EventResult {
+function processEvent(raw: string, line: number, index: number, draft: ParserDraft, boundary: EventBoundary = 'single-line', namedFileStart=false): EventResult {
   // A leading UTF-8 BOM is file framing, not part of the first event grammar.
   // Keep raw unchanged, including limits, diagnostics and source identity.
-  const fileBom=line===1&&raw.charCodeAt(0)===0xfeff;
+  const fileBom=(line===1||namedFileStart)&&raw.charCodeAt(0)===0xfeff;
   const eventText=fileBom?raw.slice(1):raw;
   const wrapped=inspectDeclaredForwarders(eventText,draft.forwarder);
   const eventSource=wrapped.status==='UNWRAPPED'?wrapped.payload:eventText;
@@ -583,7 +583,7 @@ function withoutSourceRaw(value:unknown):unknown{
   }));
 }
 
-export function preview(input: string, draft: ParserDraft): SuiteResult {
+export function preview(input: string, draft: ParserDraft, namedFileMarkerLines:readonly number[]=[]): SuiteResult {
   const length = new TextEncoder().encode(input).length;
   if (length > MAX_DATASET_BYTES) {
     const event = processEvent('', 1, 0, draft);
@@ -604,7 +604,8 @@ export function preview(input: string, draft: ParserDraft): SuiteResult {
   const boundary = draft.guided?.eventBoundary ?? 'single-line';
   const allRecords = splitEvents(input, boundary, MAX_EVENTS + 1);
   const records = allRecords.slice(0, MAX_EVENTS);
-  const events = records.map(({ raw, line }, i) => processEvent(raw, line, i, draft, boundary));
+  const namedStarts=new Set(namedFileMarkerLines);
+  const events = records.map(({ raw, line }, i) => processEvent(raw, line, i, draft, boundary,namedStarts.has(line)));
   if (allRecords.length > MAX_EVENTS) {
     const last = events[events.length - 1];
     if (last) {

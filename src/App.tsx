@@ -7,25 +7,25 @@ import LocalVersionsPanel from './guided/LocalVersionsPanel';
 import {restoredNamedSource,type LocalVersion} from './guided/localWorkspaceHistory';
 import {HelpTip} from './guided/BeginnerHelp';
 import {runInWorker} from './previewWorkerClient';
-import {assembleNamedLogs,newNamedLogType,type NamedLogType} from './guided/namedLogTypes';
+import {assembleNamedLogs,namedFileMarkerLines,newNamedLogType,type NamedLogType} from './guided/namedLogTypes';
 
 type Workspace='auto'|'chatgpt';
 type PreviewState={key:string;suite?:SuiteResult;error?:string};
 
-function useLivePreview(sample:string,draft:ParserDraft){
-  const key=useMemo(()=>JSON.stringify([sample,draft]),[sample,draft]);
+function useLivePreview(sample:string,draft:ParserDraft,fileMarkers:readonly number[]){
+  const key=useMemo(()=>JSON.stringify([sample,draft,fileMarkers]),[sample,draft,fileMarkers]);
   const [latest,setLatest]=useState<PreviewState|null>(null);
   useEffect(()=>{
     let cancelled=false;
     const timer=window.setTimeout(()=>{
-      void runInWorker(sample,draft).then(suite=>{
+      void runInWorker(sample,draft,fileMarkers).then(suite=>{
         if(!cancelled)setLatest({key,suite});
       }).catch(error=>{
         if(!cancelled)setLatest({key,error:error instanceof Error?error.message:'Preview unavailable'});
       });
     },120);
     return ()=>{cancelled=true;window.clearTimeout(timer);};
-  },[sample,draft,key]);
+  },[sample,draft,key,fileMarkers]);
   return {suite:latest?.key===key?latest.suite:undefined,
     pending:latest?.key!==key,error:latest?.key===key?latest.error:undefined};
 }
@@ -76,14 +76,16 @@ export default function App(){
     setDatasetName(version.datasetName);setWorkspace('auto');
     setRestoredEpoch(old=>old+1);
   };
-  const live=useLivePreview(sample,draft);
+  const namedFileMarkers=useMemo(()=>namedFileMarkerLines(namedLogTypes,sample),[namedLogTypes,sample]);
+  const live=useLivePreview(sample,draft,namedFileMarkers);
   const reset=()=>{
     if(sample.trim()&&!window.confirm('Clear the current sample and create a new parser?'))return;
     setDraft(createDraft());setSample('');setNamedLogTypes(null);
     setDatasetName('No sample selected');
     setWorkspace('auto');
   };
-  const preview=(candidate:ParserDraft,source?:string)=>runInWorker(source??sample,candidate);
+  const preview=(candidate:ParserDraft,source?:string)=>
+    runInWorker(source??sample,candidate,source===undefined||source===sample?namedFileMarkers:[]);
   return <div className="app-shell two-path-shell">
     <aside className="nav-rail two-path-nav" aria-label="Parser Studio navigation">
       <div className="brand-symbol" aria-label="Parser Studio"><FileText size={23}/></div>

@@ -33,6 +33,21 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named framed uploads still enforce the combined event cap",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named later JSON upload keeps the original marker and creates a draft",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named later upload preserves framing without removing literal markers",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/named-source-file.spec.ts",
       "title": "failed named UTF-8 upload keeps existing type bytes and analysis input",
       "disposition": "REQUIRED"

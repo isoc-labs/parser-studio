@@ -1,4 +1,4 @@
-import type {MultiPassSourcePreview} from './multipassPreviewClient';
+import {requestMultiPassBatchPreview,type MultiPassBatchPreview,type MultiPassRequestOptions,type MultiPassSourcePreview} from './multipassPreviewClient';
 import {listSafeLeafPaths} from '../fieldPaths';
 
 export interface NamedLogType {
@@ -62,6 +62,57 @@ export function assembleNamedLogs(groups:readonly NamedLogType[]):NamedLogAssemb
     spans.push({id:group.id,name:group.name,startByte,endByte:size});
   }
   return {source,spans};
+}
+
+/** File framing is allowed only at a verified start of a named source, not
+ * for a U+FEFF anywhere else in the joined working dataset. */
+export function namedFileMarkerLines(groups:readonly NamedLogType[]|null,source:string):number[]{
+  if(!groups)return [];
+  const assembly=assembleNamedLogs(groups);
+  if(assembly.source!==source)return [];
+  const data=encoder.encode(source);
+  const result:number[]=[];
+  for(const span of assembly.spans){
+    const offset=span.startByte;
+    if(offset&&data[offset-1]===10&&data[offset]===0xef&&
+       data[offset+1]===0xbb&&data[offset+2]===0xbf){
+      let line=1;
+      for(let i=0;i<offset;i++)if(data[i]===10)line++;
+      result.push(line);
+    }
+  }
+  return result;
+}
+
+export async function previewNamedFileGroups(groups:readonly NamedLogType[],source:string,
+ options:MultiPassRequestOptions):Promise<Pick<MultiPassBatchPreview,'events'|'separators'>>{
+  const assembly=assembleNamedLogs(groups);
+  if(!validateNamedLogs(groups).ok||assembly.source!==source)
+    throw new Error('Named source identity mismatch.');
+  const events:MultiPassBatchPreview['events']=[];
+  const separators:MultiPassBatchPreview['separators']=[];
+  // Existing same-origin requests verify each exact sample and its source ledger.
+  // Caps remain global even though each file has an independent framing context.
+  const bytes=encoder.encode(source);
+  let offset=0;
+  for(const span of assembly.spans){
+    if(span.startByte>offset){
+      if(span.startByte!==offset+1||bytes[offset]!==10)
+        throw new Error('Named source boundary mismatch.');
+      separators.push({startByte:offset,endByte:span.startByte,kind:'WHITESPACE'});
+    }
+    const group=groups.find(item=>item.id===span.id)!;
+    const result=await requestMultiPassBatchPreview(group.sample,fetch,options);
+    if(events.length+result.eventCount>500)
+      throw new Error('NAMED_SAMPLE_EVENT_LIMIT');
+    for(const item of result.events)events.push({...item,index:events.length,
+      startByte:item.startByte+span.startByte,endByte:item.endByte+span.startByte});
+    for(const item of result.separators)separators.push({...item,
+      startByte:item.startByte+span.startByte,endByte:item.endByte+span.startByte});
+    offset=span.endByte;
+  }
+  if(offset!==bytes.length)throw new Error('Named source boundary mismatch.');
+  return {events,separators};
 }
 
 export function validateNamedLogs(groups:readonly NamedLogType[]):NamedLogValidation{
