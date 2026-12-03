@@ -1,4 +1,4 @@
-import {type OutputGoals} from './RequiredOutputReview';
+import {hasMissingDraftOutput,type OutputGoals} from './RequiredOutputReview';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Dispatch,SetStateAction} from 'react';
 import {ArrowLeft,ArrowRight,CheckCircle2,Download,FileText,
@@ -377,6 +377,8 @@ export default function AutoParser({
    namedAnalysis.groups.every(group=>group.events>0&&!group.boundaryWarning));
  const originalContainerGate=useMemo(()=>originalContainerCompilerGate(
    sample,multiPass?.raw===sample?multiPass:null),[sample,multiPass]);
+ const outputTypeNames=draft.eventProfiles?.variants.map(variant=>variant.name)??[];
+ const requiredOutputMissing=hasMissingDraftOutput(suite,outputGoals,outputTypeNames);
  function navigateToStep(target:0|1|2|3){
    if(target===0){setNavigationHint('');setStep(0);return;}
    if(!currentReview){
@@ -387,12 +389,16 @@ export default function AutoParser({
      setNavigationHint('Review the Stellar field mappings first. Parser Studio moved you to Map Fields instead of skipping the required review.');
      setFurthestStep(old=>Math.max(old,2) as 0|1|2|3);setStep(2);return;
    }
+   if(target===3&&requiredOutputMissing){
+     setNavigationHint('Review missing required output fields before creating files.');
+     setStep(2);return;
+   }
    setNavigationHint('');
    setFurthestStep(old=>Math.max(old,target) as 0|1|2|3);
    setStep(target);
  }
- const currentPair=pair?.key===identity?pair.value:null;
- const currentEvidence=evidence?.key===identity?evidence:null;
+ const currentPair=!requiredOutputMissing&&pair?.key===identity?pair.value:null;
+ const currentEvidence=!requiredOutputMissing&&evidence?.key===identity?evidence:null;
  const currentStructural=structural?.key===identity?structural.value:null;
  const parserSetCandidates=currentStructural?.status==='CANDIDATES'?
    currentStructural.groups.filter(group=>group.count>=3):[];
@@ -507,12 +513,16 @@ export default function AutoParser({
    }finally{if(token===epoch.current)setBusy(false);}
  }
  async function generate(){
-   if(!canGenerate||!confirmed()||!suite)return;
+   if(requiredOutputMissing||!canGenerate||!confirmed()||!suite)return;
    const token=++epoch.current, expected=identity;
    setBusy(true);setMessage('');setPair(null);
    try{
      const local=await runPreview(draft,sample);
      if(token!==epoch.current||currentRef.current!==expected)return;
+     if(hasMissingDraftOutput(local,outputGoals,outputTypeNames)){
+       setNavigationHint('Review missing required output fields before creating files.');
+       setStep(2);return;
+     }
      if(local.engine!=='browser-preview'||local.nativeFluentdVerified!==false||
        local.stellarExportVerified!==false||
        local.counts.total!==report.sourceCount||local.counts.total===0||
@@ -1283,7 +1293,7 @@ export default function AutoParser({
          before generating your parser.</p>}
        <button type="button" className="auto-parser-primary"
          aria-label="Create Parser Files"
-         disabled={!canGenerate||!confirmed()} onClick={()=>{void generate();}}>
+         disabled={requiredOutputMissing||!canGenerate||!confirmed()} onClick={()=>{void generate();}}>
          {busy?'Testing every sample…':'Run Final Test & Create Files'}
        </button>
        {currentEvidence&&<div className="auto-parser-result" aria-label="Auto Parser test evidence">

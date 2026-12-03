@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 test('distinguish vendor preservation, required-field coverage and complete output',async({page})=>{
-  test.setTimeout(90000);
+  test.setTimeout(150000);
   for(const [records,goal,expected,enabled] of [
     [[{username:'alice',policyid:7},{username:'bob',policyid:8}],'username','0 / 2 events',false],
     [[{srcip:'192.0.2.10',policyid:7},{policyid:8}],'srcip','1 / 2 events',false],
@@ -33,6 +33,16 @@ test('distinguish vendor preservation, required-field coverage and complete outp
       await expect(next).toBeEnabled();
     }else{
       await expect(next).toBeEnabled();
+      await next.click();
+      const nav=page.getByRole('navigation',{name:'Auto Parser steps'});
+      await nav.getByRole('button',{name:/Map Fields/}).click();
+      await expect(verdict).toContainText('srcip · 2 / 2 events');
+      await verdict.getByText('Choose required fields',{exact:true}).click();
+      await verdict.getByLabel('Required Stellar field').fill('username');
+      await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+      await nav.getByRole('button',{name:/Create Parser/}).click();
+      await expect(page.getByText('Review missing required output fields before creating files.',{exact:true})).toBeVisible();
+      await expect(page.getByLabel('Create Parser stage')).toHaveCount(0);
     }
   }
 });

@@ -32,6 +32,16 @@ export function hasMissingOutput(suite:SuiteResult|undefined,fields:readonly str
     checkRequiredOutput(suite.events,fields).some(result=>result.missing.length>0));
 }
 
+export function hasMissingDraftOutput(suite:SuiteResult|undefined,goals:OutputGoals,typeNames:readonly string[]){
+  if(hasMissingOutput(suite,fieldsForScope(goals)))return true;
+  return typeNames.some(name=>{
+    const fields=fieldsForScope(goals,outputScopeForType(name));
+    if(!fields.length)return false;
+    const events=suite?.events.filter(event=>event.eventFamily===name)??[];
+    return !events.length||checkRequiredOutput(events,fields).some(row=>row.missing.length>0);
+  });
+}
+
 export default function RequiredOutputReview({suite,fields,onChange,pending=false,standardCount,
   selectEvent,label='Sample output check'}:{
     suite?:SuiteResult;fields:readonly string[];onChange:(fields:readonly string[])=>void;
