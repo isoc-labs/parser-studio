@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/wrapped-json-output.spec.ts",
+      "title": "RFC5424 JSON manual destination mapping only covers the event that has it",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/wrapped-json-output.spec.ts",
+      "title": "RFC5424 JSON readable subset excludes a malformed neighboring body",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/blocked-transport.spec.ts",
       "title": "GELF TCP keeps a malformed middle record in the original blocked stream",
       "disposition": "REQUIRED"
