@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/required-output-timestamp.spec.ts",
+      "title": "JSON audit timestamps retain explicit offset differences without inventing invalid or absent times",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-timestamp.spec.ts",
+      "title": "RFC3164 header clock remains source text and does not satisfy a required timestamp",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/cloud-ip-output.spec.ts",
       "title": "CloudTrail selected client address does not fall back to a forwarded string or array",
       "disposition": "REQUIRED"
