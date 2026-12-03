@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/cloud-ip-output.spec.ts",
+      "title": "CloudTrail selected client address does not fall back to a forwarded string or array",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-ip-output.spec.ts",
+      "title": "Kubernetes Audit selected client address does not fall back to a forwarded string or array",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/escaped-extension-output.spec.ts",
       "title": "CEF escaped field-like text never supplies a missing destination port",
       "disposition": "REQUIRED"
