@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {createDraft,type ParserDraft} from '../model';
 import {preview} from '../parser';
-import {MAX_NORMALIZED_FIELDS,assessHoldoutIndependence,compareBrowserSuites,compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,proposeReviewableMapping,typeChangeWording} from './autoParserRegression';
+import {MAX_NORMALIZED_FIELDS,assessHoldoutIndependence,assistedComparisonNextAction,compareBrowserSuites,compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,proposeReviewableMapping,typeChangeWording} from './autoParserRegression';
 
 const train=[
  '{"action":"allow","src_ip":"198.51.100.10","dst_port":443,"user":"PRIVATE_A"}',
@@ -255,4 +255,15 @@ describe('type-only correction is described, not hidden',()=>{
   expect(describeScopedTypeChange(input,scope(base,typed))).toEqual({from:'string',to:'number'});
   expect(describeScopedTypeChange(input,{oldTarget:'x'.repeat(300),newTarget:'y'})).toBeNull();
  });
+});
+
+it('reserves support for a verified independent extraction regression',()=>{
+ const actualLoss={before:'PASS',after:'FAILED',reason:'EXTRACTION_NO_MATCH'} as const;
+ const badValue={before:'PASS',after:'FAILED',reason:'TYPE_CONFLICT'} as const;
+ expect(assistedComparisonNextAction({originalPassed:true,typeChanged:false,holdout:[actualLoss]})).toBe('SUPPORT');
+ expect(assistedComparisonNextAction({originalPassed:true,typeChanged:false,holdout:[badValue]})).toBe('REVIEW_HOLDOUT');
+ expect(assistedComparisonNextAction({originalPassed:true,typeChanged:false,
+  holdout:[{...actualLoss,before:'FAILED'}]})).toBe('REVIEW_HOLDOUT');
+ expect(assistedComparisonNextAction({originalPassed:false,typeChanged:false,holdout:[actualLoss]})).toBeUndefined();
+ expect(assistedComparisonNextAction({originalPassed:true,typeChanged:true,holdout:[actualLoss]})).toBe('MAP_FIELDS');
 });

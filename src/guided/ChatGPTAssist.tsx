@@ -8,7 +8,7 @@ import type {ParserDraft,SuiteResult} from '../model';
 import {createPrivacySafeAIPrompt,describeEnrichmentDenial,importRecoveryAIRecipe,importReviewOnlyAIRecipe,
   proposeV01EnrichmentFromAI,proposeV01FieldMappingFromAI,proposeV01MappingCorrectionFromAI,
   proposeV01RecoveryParserFromAI,type AIImportResult} from './aiRecipeExchange';
-import {compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,typeChangeWording,type CandidateComparison} from './autoParserRegression';
+import {assistedComparisonNextAction,compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,typeChangeWording,type CandidateComparison} from './autoParserRegression';
 import RequiredOutputReview,{checkRequiredOutput,hasMissingOutput} from './RequiredOutputReview';
 import {explainRejectedChatGPTFix,originalLogsStillPass} from './chatGptFailureExplanation';
 import {analyzeLogEnvelopes,assessEnvelopeCompilation} from './autoParserEnvelope';
@@ -76,6 +76,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
   const [attempt,setAttempt]=useState<1|2|3>(1);
   const [retryFailure,setRetryFailure]=useState<{
     failure:AdaptiveRepairFailure;diagnostic?:string;evidence?:RetryEvidence;
+    nextAction?:'SUPPORT'|'REVIEW_HOLDOUT'|'MAP_FIELDS';
   }|null>(null);
   const [review,setReview]=useState<AIImportResult|null>(null);
   const [holdout,setHoldout]=useState('');
@@ -360,13 +361,18 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
         setRetryFailure(null);
         setNotice('The additional examples were not accepted, so they were not used to test this fix. No rules changed. See the reason below.');
       }else if(!qualified){
+        const originalPassed=completeSuite(candidate)&&result.baseline.regressions===0&&
+          result.baseline.fieldRemovals===0&&result.baseline.typeChanges===0;
+        const nextAction=assistedComparisonNextAction({
+          originalPassed,typeChanged:Boolean(typeChange),holdout:result.holdout?.events,
+        });
+        const failure=variation==='FAIL'?'SYNTHETIC_VALUE_FAILURE'
+          :sourceOnly||!originalPassed?'SAMPLE_REGRESSION':'HOLDOUT_REGRESSION';
         setRetryFailure({
-          failure:sourceOnly
-            ?(variation==='FAIL'?'SYNTHETIC_VALUE_FAILURE':'SAMPLE_REGRESSION')
-            :'HOLDOUT_REGRESSION',
-          diagnostic:sourceOnly
-            ?(variation==='FAIL'?'SYNTHETIC_VARIANT_FAILED':'SOURCE_TEST_FAILED')
-            :'HOLDOUT_FAILED',
+          failure,
+          diagnostic:failure==='HOLDOUT_REGRESSION'?'HOLDOUT_FAILED'
+            :failure==='SYNTHETIC_VALUE_FAILURE'?'SYNTHETIC_VARIANT_FAILED':'SOURCE_TEST_FAILED',
+          nextAction,
           evidence:{
             sourceEvents:result.baseline.sourceCount,
             sourcePassed:result.baseline.positiveAfter,
@@ -586,9 +592,13 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
         </div>}
         {retryFailure&&attempt===3&&<div>
           <p role="status">Three attempts reached. No rules changed.</p>
-          {(retryFailure.failure==='RECIPE_UNSUPPORTED'||retryFailure.failure==='HOLDOUT_REGRESSION')
+          {(retryFailure.failure==='RECIPE_UNSUPPORTED'||retryFailure.nextAction==='SUPPORT')
             ?<a href="https://stellarcyber.ai/support/" target="_blank" rel="noopener noreferrer">Contact Stellar Cyber Support</a>
-            :<p>Review the failed step before trying again.</p>}
+            :<p>{retryFailure.nextAction==='REVIEW_HOLDOUT'
+              ?'Check the field values or add representative test logs before trying again.'
+              :retryFailure.nextAction==='MAP_FIELDS'
+                ?'Use Map Fields to review the output type.'
+                :'Review the failed step before trying again.'}</p>}
         </div>}
         {review?.ok&&<div aria-label="ChatGPT result ready for testing" className="auto-parser-result">
           <strong>ChatGPT result accepted for testing · {review.report.sampleEvents} source event{review.report.sampleEvents===1?'':'s'}</strong>

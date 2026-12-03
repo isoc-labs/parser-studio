@@ -37,7 +37,11 @@ for(const [id,field,total] of examples){
     await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
     await expect(verdict).toContainText(field+' · '+total+' / '+total+' events');
     const preview=map.locator('.normalization-full-preview pre').nth(2);
-    await expect.poll(async()=>JSON.parse((await preview.textContent())??'{}')[field]).toEqual(expected[0]);
+    const select=map.getByLabel('Normalization review event');
+    for(const [index,value] of expected.entries()){
+      if(index>0)await select.selectOption({index});
+      await expect.poll(async()=>JSON.parse((await preview.textContent())??'{}')[field]).toEqual(value);
+    }
     await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeEnabled();
   });
 }

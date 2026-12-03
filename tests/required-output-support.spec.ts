@@ -47,7 +47,10 @@ for(const kind of ['schema','holdout'] as const){
    }
   }
   await expect(page.getByText('Three attempts reached. No rules changed.',{exact:true})).toBeVisible();
-  if(kind==='holdout')await expect(help).toHaveAttribute('href','https://stellarcyber.ai/support/');
+  if(kind==='holdout'){
+   await expect(help).toHaveCount(0);
+   await expect(page.getByText('Check the field values or add representative test logs before trying again.',{exact:true})).toBeVisible();
+  }
   else {
    await expect(help).toHaveCount(0);
    await expect(page.getByText('Review the failed step before trying again.',{exact:true})).toBeVisible();
