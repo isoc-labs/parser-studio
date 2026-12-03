@@ -174,7 +174,7 @@ describe('normalization mapping review UI',()=>{
     const bulk=screen.getByRole('button',{name:/Apply 3 recommended matches/});
     fireEvent.click(bulk);
     expect(screen.getByLabelText('Field mapping summary')).toHaveTextContent('Matched to Stellar3');
-    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('All current field mappings passed the sample checks');
+    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('Current mapping rules passed the checks applied to this sample');
     expect(screen.getByLabelText('Field changes only')).toHaveTextContent('srcip');
     expect(screen.getByLabelText('Field changes only')).toHaveTextContent('192.0.2.10');
   });
@@ -214,7 +214,7 @@ describe('normalization mapping review UI',()=>{
     render(<Harness/>);
     const firstTarget=screen.getByLabelText('Stellar field 0');
     fireEvent.change(firstTarget,{target:{value:'not_a_stellar_field'}});
-    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('No mapping problems found');
+    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('No blocking rule errors');
     expect(screen.getByLabelText('Field mapping 1')).toHaveTextContent('Vendor field');
     expect(screen.getByRole('button',{name:'Create Parser'})).not.toBeDisabled();
 

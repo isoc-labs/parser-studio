@@ -1,3 +1,4 @@
+import {type OutputGoals} from './RequiredOutputReview';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Dispatch,SetStateAction} from 'react';
 import {ArrowLeft,ArrowRight,CheckCircle2,Download,FileText,
@@ -137,6 +138,7 @@ export default function AutoParser({
  const sourceLogRef=useRef<HTMLTextAreaElement|null>(null);
  const [zeekOrigin,setZeekOrigin]=useState<{source:string;draft:ParserDraft;datasetName:string;dataRows:string}|null>(null);
  const zeekSuggestion=useMemo(()=>inspectZeekReview(sample),[sample]);
+ const [outputGoals,setOutputGoals]=useState<OutputGoals>({});
  const [step,setStep]=useState<0|1|2|3>(0);
  const [furthestStep,setFurthestStep]=useState<0|1|2|3>(0);
  const [navigationHint,setNavigationHint]=useState('');
@@ -1252,7 +1254,7 @@ export default function AutoParser({
          </button>
        </div>
      </section>}
-     {step===2&&<EventTypeMappingReview
+     {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={setOutputGoals}
        draft={draft} setDraft={setDraft} suite={suite}
        originalRawSample={sample}
        multipassSourceSample={multiPass?.raw}

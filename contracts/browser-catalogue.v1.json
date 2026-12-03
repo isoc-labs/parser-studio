@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/required-output-verdict.spec.ts",
+      "title": "distinguish vendor preservation, required-field coverage and complete output",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/advanced-docker-compilability-probe-20261019.spec.ts",
       "title": "Review Fields remains locked before Analyze Logs on original Docker source",
       "disposition": "REQUIRED"

@@ -22,7 +22,7 @@ async function downloadDraft(page:Page,info:TestInfo,raw:string,format:string){
   await expect(fields).toBeVisible({timeout:20000});
   await fields.getByRole('button',{name:'Map Fields',exact:true}).click();
   const mapping=page.getByLabel('Map Fields stage');
-  await expect(mapping.getByLabel('Field mapping checks')).toContainText('No mapping problems found');
+  await expect(mapping.getByLabel('Field mapping checks')).toContainText('No blocking rule errors');
   await mapping.getByRole('button',{name:'Create Parser',exact:true}).click();
   await page.getByLabel('Create Parser Files').click();
   const generated=page.getByLabel('Generated parser files');

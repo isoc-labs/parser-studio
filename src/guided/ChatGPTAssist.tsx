@@ -9,6 +9,7 @@ import {createPrivacySafeAIPrompt,describeEnrichmentDenial,importRecoveryAIRecip
   proposeV01EnrichmentFromAI,proposeV01FieldMappingFromAI,proposeV01MappingCorrectionFromAI,
   proposeV01RecoveryParserFromAI,type AIImportResult} from './aiRecipeExchange';
 import {compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,typeChangeWording,type CandidateComparison} from './autoParserRegression';
+import RequiredOutputReview,{checkRequiredOutput,hasMissingOutput} from './RequiredOutputReview';
 import {explainRejectedChatGPTFix,originalLogsStillPass} from './chatGptFailureExplanation';
 import {analyzeLogEnvelopes,assessEnvelopeCompilation} from './autoParserEnvelope';
 import {prepareAutoParserDraft} from './autoParserDraft';
@@ -80,10 +81,11 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
   const [holdout,setHoldout]=useState('');
   const [holdoutAttested,setHoldoutAttested]=useState(false);
   const [candidateApproval,setCandidateApproval]=useState(false);
+  const [requiredFields,setRequiredFields]=useState<readonly string[]>([]);
   const [comparison,setComparison]=useState<{
     candidate:ParserDraft;value:CandidateComparison;qualified:boolean;
     evidence:'SAMPLE_ONLY'|'INDEPENDENT';fieldsPreview:string;
-    variation:'PASS'|'FAIL'|'NOT_APPLICABLE';
+    variation:'PASS'|'FAIL'|'NOT_APPLICABLE';originalSuite:SuiteResult;extraSuite:SuiteResult|null;
   }|null>(null);
   const [notice,setNotice]=useState('');
   const [busy,setBusy]=useState(false);
@@ -351,7 +353,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
         sourceLine:event.line,extracted:event.fields,normalized:event.normalized,
         status:event.status,
       })),null,2).slice(0,12000);
-      setComparison({candidate:proposal.candidate,value:result,qualified,evidence,fieldsPreview,variation});
+      setComparison({candidate:proposal.candidate,value:result,qualified,evidence,fieldsPreview,variation,originalSuite:candidate,extraSuite:candidateHoldout});
       if(!typeCoverage.ok)
         setNotice('Log type review required: '+typeCoverage.reason+' No rules changed.');
       else if(result.holdoutStatus==='REJECTED'&&result.holdoutIndependence&&!result.holdoutIndependence.ok){
@@ -400,6 +402,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
     }finally{if(token===epoch.current)setBusy(false);}
   }
   async function generateVerifiedDraft(){
+    if(requiredMissing)return;
     if(!context||context.sample!==sample||!review?.ok||pending||busy||draft.eventProfiles||parserExportIdentityIssue(draft.vendor,draft.name))return;
     const token=++epoch.current;
     setBusy(true);setGenerated(null);setNotice('');
@@ -423,6 +426,10 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       if(token!==epoch.current)return;
       if(!completeSuite(local))
         throw new Error('The complete sample did not pass local parsing and normalization.');
+      if(hasMissingOutput(local,requiredFields)){
+        setNotice('A required field is missing from the current local output. Review the original sample before creating files.');
+        return;
+      }
       if(namedLogTypes){
         const perType=await Promise.all(namedLogTypes.map(group=>
           runPreview(candidate,group.sample)));
@@ -484,6 +491,9 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
   const baselineUnchanged=Boolean(review?.ok&&context&&
     review.report.addedMappings===0&&review.report.removedMappings===0&&
     review.report.changedStageCount===0);
+  const checkedOutput=comparison?.originalSuite??(baselineUnchanged?suite:undefined);
+  const requiredMissing=hasMissingOutput(checkedOutput,requiredFields)||Boolean(comparison?.extraSuite&&hasMissingOutput(comparison.extraSuite,requiredFields));
+
   return <main className="auto-parser-workspace" aria-label="ChatGPT Assisted Parser">
     <header className="auto-parser-intro">
       <span className="pane-index">CHATGPT ASSISTED PARSER · MANUAL COPY & PASTE</span>
@@ -574,12 +584,15 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
             <ClipboardCopy size={15}/> Copy Improved Prompt · Attempt {attempt+1} of 3
           </button>
         </div>}
-        {retryFailure&&attempt===3&&<p role="status">
-          Three attempts reached. Preserve the original logs and review the unresolved fields; no rule was changed automatically.
-        </p>}
+        {retryFailure&&attempt===3&&<div>
+          <p role="status">Three attempts reached. No rules changed.</p>
+          {(retryFailure.failure==='RECIPE_UNSUPPORTED'||retryFailure.failure==='HOLDOUT_REGRESSION')
+            ?<a href="https://stellarcyber.ai/support/" target="_blank" rel="noopener noreferrer">Contact Stellar Cyber Support</a>
+            :<p>Review the failed step before trying again.</p>}
+        </div>}
         {review?.ok&&<div aria-label="ChatGPT result ready for testing" className="auto-parser-result">
           <strong>ChatGPT result accepted for testing · {review.report.sampleEvents} source event{review.report.sampleEvents===1?'':'s'}</strong>
-          <span>No parser rules have changed yet.</span>
+          <span>No parser rules have changed yet.{!comparison&&!baselineUnchanged?' Sample tests have not run.':''}</span>
           <details className="auto-parser-recipe">
             <summary>Technical change details</summary>
             <span>{review.report.addedMappings} suggested mappings · {review.report.changedStageCount} changed stages ·
@@ -616,7 +629,14 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
               <pre className="auto-parser-recipe">{comparison.fieldsPreview}</pre>
             </details>}
           </div>}
-          {!baselineUnchanged&&comparison?.qualified&&<label className="auto-parser-persist-label">
+          {(comparison||baselineUnchanged)&&<RequiredOutputReview label="Original sample output check" suite={checkedOutput}
+             fields={requiredFields} pending={busy||pending} onChange={fields=>{invalidateOperation();setRequiredFields(fields);setCandidateApproval(false);setGenerated(null);}}/>}
+           {comparison?.extraSuite&&requiredFields.length>0&&<section aria-label="Additional sample output check">
+             <strong>Additional sample output check</strong>
+             {checkRequiredOutput(comparison.extraSuite.events,requiredFields).map(row=><div key={row.field}>{row.field} · {row.present} / {row.total} events</div>)}
+           </section>}
+           {comparison?.evidence==='INDEPENDENT'&&namedLogTypes&&<p>Additional samples were checked as a set. Log types not represented in those examples remain unverified.</p>}
+           {!baselineUnchanged&&comparison?.qualified&&<label className="auto-parser-persist-label">
             <input type="checkbox" aria-label={comparison.evidence==='SAMPLE_ONLY'
               ?'Approve sample-only draft':'Approve tested ChatGPT fix'}
               checked={candidateApproval} onChange={e=>{invalidateOperation();setCandidateApproval(e.target.checked);setGenerated(null);setNotice('');setRetryFailure(null);}}/>
@@ -625,7 +645,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
               :'I reviewed the test result and approve applying this fix.'}
           </label>}
           <button type="button" className="auto-parser-primary"
-            disabled={busy||pending||!!parserExportIdentityIssue(draft.vendor,draft.name)||
+            disabled={busy||pending||requiredMissing||!!parserExportIdentityIssue(draft.vendor,draft.name)||
               (!baselineUnchanged&&(!comparison?.qualified||!candidateApproval))}
             onClick={()=>{void generateVerifiedDraft();}}>
             {busy?'Creating parser files…':'Apply Fix & Create Parser Files'} <ArrowRight size={15}/>

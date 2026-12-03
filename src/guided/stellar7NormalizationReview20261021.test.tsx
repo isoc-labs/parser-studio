@@ -30,7 +30,7 @@ describe('Stellar Cyber 7.0 Map Fields ambiguity and semantic safety',()=>{
 
     fireEvent.click(within(recommendations).getByRole('button',{name:'Apply official mapping src_ip'}));
     expect(screen.getByLabelText('Field mapping summary')).toHaveTextContent('Matched to Stellar1');
-    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('All current field mappings passed the sample checks');
+    expect(screen.getByLabelText('Field mapping checks')).toHaveTextContent('Current mapping rules passed the checks applied to this sample');
     expect(within(recommendations).queryByRole('button',{name:'Apply official mapping source_ip'})).toBeNull();
   });
 });
