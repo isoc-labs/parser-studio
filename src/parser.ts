@@ -222,8 +222,12 @@ export function splitEvents(input: string, boundary: EventBoundary = 'single-lin
 }
 
 function processEvent(raw: string, line: number, index: number, draft: ParserDraft, boundary: EventBoundary = 'single-line'): EventResult {
-  const wrapped=inspectDeclaredForwarders(raw,draft.forwarder);
-  const eventSource=wrapped.status==='UNWRAPPED'?wrapped.payload:raw;
+  // A leading UTF-8 BOM is file framing, not part of the first event grammar.
+  // Keep raw unchanged, including limits, diagnostics and source identity.
+  const fileBom=line===1&&raw.charCodeAt(0)===0xfeff;
+  const eventText=fileBom?raw.slice(1):raw;
+  const wrapped=inspectDeclaredForwarders(eventText,draft.forwarder);
+  const eventSource=wrapped.status==='UNWRAPPED'?wrapped.payload:eventText;
   const detected = detectFormat(eventSource);
   const effectiveFormat = draft.format === 'auto' ? detected.format : draft.format;
   const diagnostics: Diagnostic[] = [];
@@ -301,8 +305,8 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   if(wrapped.status==='UNWRAPPED'&&matched) {
     normalized.parserstudio_transport={forwarder_hops:wrapped.hops.map(hop=>({
       relay_host:hop.relayHost,relay_timestamp:hop.relayTimestamp,
-      envelope:hop.format,prefix_start_byte:hop.prefixStartByte,
-      payload_start_byte:hop.payloadStartByte,
+      envelope:hop.format,prefix_start_byte:hop.prefixStartByte+(fileBom?3:0),
+      payload_start_byte:hop.payloadStartByte+(fileBom?3:0),
     }))};
     trace.push({stage:'Forwarder envelope',
       detail:wrapped.hops.length+' declared relay hop(s); received source bytes preserved',

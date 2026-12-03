@@ -647,7 +647,8 @@ export default function AutoParser({
    if(!file)return;
    if(file.size>MAX_LOCAL_TEXT){setMessage('The selected file exceeds 64 KiB. Reduce the file first.');return;}
    try{
-     const value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+     // Keep the original BOM so analysis can account for its UTF-8 bytes.
+     const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
      parserSetOriginRef.current=null;setParserSetOrigin(null);setSample(value);setDatasetName(file.name);setSelected(0);setStep(0);
    }catch{setMessage('Only bounded, valid UTF-8 text files can be opened locally.');}
  }

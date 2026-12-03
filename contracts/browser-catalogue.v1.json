@@ -3,6 +3,26 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "CRLF paste preserves sample identity and output · CEF policy",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "CRLF paste preserves sample identity and output · NDJSON network",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "UTF-8 BOM upload preserves sample identity and output · CEF policy",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "UTF-8 BOM upload preserves sample identity and output · NDJSON network",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-verdict.spec.ts",
       "title": "distinguish vendor preservation, required-field coverage and complete output",
       "disposition": "REQUIRED"
