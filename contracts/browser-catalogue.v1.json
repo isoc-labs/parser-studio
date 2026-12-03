@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted timestamp output reports a zone-less holdout separately and never recommends support for a type error",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted timestamp approval expires when independent examples are edited",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-timestamp.spec.ts",
       "title": "JSON audit timestamps retain explicit offset differences without inventing invalid or absent times",
       "disposition": "REQUIRED"
