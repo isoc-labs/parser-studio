@@ -27,6 +27,7 @@ interface Props {
   setOutputGoals?:Dispatch<SetStateAction<OutputGoals>>;
   outputScope?:string;
   outputScopeBlocked?:boolean;
+  requiredOutputSourceLines?:readonly (number|undefined)[];
   excludedOriginalEvents?:number;
   setDraft:Dispatch<SetStateAction<ParserDraft>>;
   suite?:SuiteResult;
@@ -93,7 +94,7 @@ const FINDING_LABEL:Record<NormalizationFindingCode,string>={
 const VENDOR_LIST_COLLAPSE_AT=12;
 
 export default function NormalizationMappingReview({
-  draft,setDraft,suite,selected,setSelected,pending,onBack,onContinue,multipassResiduals,multipassRawEvents,multipassSourceSample,originalRawSample,onReviewResiduals,skipGeneratedReconcile=false,jsonataScope,outputGoals,setOutputGoals,outputScope=ALL_OUTPUT_SCOPE,outputScopeBlocked=false,excludedOriginalEvents,
+  draft,setDraft,suite,selected,setSelected,pending,onBack,onContinue,multipassResiduals,multipassRawEvents,multipassSourceSample,originalRawSample,onReviewResiduals,skipGeneratedReconcile=false,jsonataScope,outputGoals,setOutputGoals,outputScope=ALL_OUTPUT_SCOPE,outputScopeBlocked=false,excludedOriginalEvents,requiredOutputSourceLines,
 }:Props){
   const [localGoals,setLocalGoals]=useState<OutputGoals>({});
   const requiredFields=fieldsForScope(outputGoals??localGoals,outputScope);
@@ -370,7 +371,7 @@ export default function NormalizationMappingReview({
       </span>
     </div>
     <RequiredOutputReview suite={suite} fields={requiredFields} onChange={changeRequired}
-      pending={pending} standardCount={emittedStandardCount} selectEvent={setSelected}
+      pending={pending} standardCount={emittedStandardCount} selectEvent={setSelected} sourceLines={requiredOutputSourceLines}
       excludedOriginalEvents={excludedOriginalEvents} selectedEventType={outputScope!==ALL_OUTPUT_SCOPE}/>
     {!pending&&outputScopeBlocked&&<p role="status">A required output field is missing in another event type. Review that type before continuing.</p>}
     <StageGuide title="Recommended path">

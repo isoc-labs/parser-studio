@@ -43,10 +43,10 @@ export function hasMissingDraftOutput(suite:SuiteResult|undefined,goals:OutputGo
 }
 
 export default function RequiredOutputReview({suite,fields,onChange,pending=false,standardCount,
-  selectEvent,excludedOriginalEvents=0,selectedEventType=false,label='Sample output check'}:{
+  selectEvent,excludedOriginalEvents=0,selectedEventType=false,sourceLines,label='Sample output check'}:{
     suite?:SuiteResult;fields:readonly string[];onChange:(fields:readonly string[])=>void;
     pending?:boolean;standardCount?:number;selectEvent?:(index:number)=>void;label?:string;
-    excludedOriginalEvents?:number;selectedEventType?:boolean;
+    excludedOriginalEvents?:number;selectedEventType?:boolean;sourceLines?:readonly (number|undefined)[];
   }){
   const suggestions=useId();
   const [input,setInput]=useState('');
@@ -58,6 +58,7 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
   const output=checkRequiredOutput(events,fields);
   const focused=example&&output.some(row=>row.field===example.field&&row.missing.includes(example.index))
     ?events[example.index]:undefined;
+  const sourceLine=example&&(sourceLines?sourceLines[example.index]:focused?.line);
   function add(){
     if(!entry?.mappable||fields.includes(entry.name)||fields.length>=8)return;
     onChange([...fields,entry.name]);
@@ -82,7 +83,7 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     </div>
     {!pending&&focused&&example&&<section aria-label="Missing output example">
       <strong>{example.field} · event {example.index+1}</strong>
-      {focused.line!==example.index+1&&<small> · Sample line {focused.line}</small>}
+      {typeof sourceLine==='number'&&sourceLine!==example.index+1&&<small> · Sample line {sourceLine}</small>}
       <p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>
       <details><summary>Compare original and output</summary><pre>{focused.raw}</pre><pre>{JSON.stringify(focused.normalized,null,2)}</pre></details>
     </section>}

@@ -28,6 +28,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-manual.spec.ts",
+      "title": "manual port conversion exposes the failed event without borrowing another event type output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-manual.spec.ts",
+      "title": "switching event type never opens a missing-output example the user did not select",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-value.spec.ts",
       "title": "an emitted zero port is distinct from an absent output",
       "disposition": "REQUIRED"

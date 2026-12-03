@@ -42,7 +42,15 @@ function EventTypeScopedMappingReview(props:Props){
     const projected=held&&held.base===draft&&held.type===active.name?held.edited:projectFamilyDraft(draft,active.name);
     if(!projected)return null;
     const source=familySource(suite,active);
-    return {draft:projected,source,suite:preview(source,projected)};
+    const projectedSuite=preview(source,projected);
+    // The scoped preview joins this family's records and therefore renumbers physical lines.
+    // Keep source evidence in whole-sample coordinates only when the records line up exactly.
+    const sourceLines=projectedSuite.events.map((event,index)=>{
+      const originalIndex=active.records[index];
+      const record=originalIndex===undefined?undefined:suite.events[originalIndex];
+      return projectedSuite.events.length===active.records.length&&record?.raw===event.raw?record.line:undefined;
+    });
+    return {draft:projected,source,suite:projectedSuite,sourceLines};
   },[draft,suite,active,held]);
   if(!active||!scoped)return <NormalizationMappingReview {...props}/>;
   const pendingChange=Boolean(held&&held.base===draft&&held.type===active.name);
@@ -87,7 +95,7 @@ function EventTypeScopedMappingReview(props:Props){
       onChange={fields=>setGoals(old=>({...old,[ALL_OUTPUT_SCOPE]:fields}))}/>}
     <NormalizationMappingReview {...props} outputGoals={goals} setOutputGoals={setGoals}
       outputScope={outputScopeForType(active.name)} outputScopeBlocked={otherScopeBlocked} key={active.name} draft={scoped.draft} setDraft={scopedSetDraft}
-      suite={scoped.suite} selected={picked} setSelected={setPicked}
+      suite={scoped.suite} requiredOutputSourceLines={scoped.sourceLines} selected={picked} setSelected={setPicked}
       onContinue={pendingChange?()=>setNotice('A change on this screen is not applied yet: '+notice+' Finish or undo it before continuing.'):props.onContinue}
       originalRawSample={props.originalRawSample===undefined?undefined:scoped.source}
       multipassSourceSample={exact?scoped.source:undefined}
