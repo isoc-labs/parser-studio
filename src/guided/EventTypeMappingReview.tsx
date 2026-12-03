@@ -83,7 +83,8 @@ function EventTypeScopedMappingReview(props:Props){
       {notice&&<p role="alert" aria-label="Event type mapping refusal">{notice}</p>}
     </section>
     {commonGoals.length>0&&<RequiredOutputReview label="All event types output check" suite={suite} fields={commonGoals}
-      pending={props.pending} onChange={fields=>setGoals(old=>({...old,[ALL_OUTPUT_SCOPE]:fields}))}/>}
+      pending={props.pending} excludedOriginalEvents={props.excludedOriginalEvents}
+      onChange={fields=>setGoals(old=>({...old,[ALL_OUTPUT_SCOPE]:fields}))}/>}
     <NormalizationMappingReview {...props} outputGoals={goals} setOutputGoals={setGoals}
       outputScope={outputScopeForType(active.name)} outputScopeBlocked={otherScopeBlocked} key={active.name} draft={scoped.draft} setDraft={scopedSetDraft}
       suite={scoped.suite} selected={picked} setSelected={setPicked}

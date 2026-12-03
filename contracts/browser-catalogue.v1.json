@@ -43,6 +43,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-scope.spec.ts",
+      "title": "mixed KV JSON CEF goal stays scoped across type switches",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-scope.spec.ts",
+      "title": "readable RFC5424 subset keeps the original coverage and the recovery action",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/advanced-docker-compilability-probe-20261019.spec.ts",
       "title": "Review Fields remains locked before Analyze Logs on original Docker source",
       "disposition": "REQUIRED"

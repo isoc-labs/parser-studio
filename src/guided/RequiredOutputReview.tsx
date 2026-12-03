@@ -43,9 +43,10 @@ export function hasMissingDraftOutput(suite:SuiteResult|undefined,goals:OutputGo
 }
 
 export default function RequiredOutputReview({suite,fields,onChange,pending=false,standardCount,
-  selectEvent,label='Sample output check'}:{
+  selectEvent,excludedOriginalEvents=0,selectedEventType=false,label='Sample output check'}:{
     suite?:SuiteResult;fields:readonly string[];onChange:(fields:readonly string[])=>void;
     pending?:boolean;standardCount?:number;selectEvent?:(index:number)=>void;label?:string;
+    excludedOriginalEvents?:number;selectedEventType?:boolean;
   }){
   const suggestions=useId();
   const [input,setInput]=useState('');
@@ -66,7 +67,9 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     <strong>{label}</strong>
     <div role="status">
       <div>{pending?'Checking sample…':!events.length?'Sample not tested':
-        (parsed===events.length?'Parsing complete: ':'Parsing incomplete or unverified: ')+parsed+' / '+events.length+' events'}</div>
+        (selectedEventType?'Selected event type parsed: ':excludedOriginalEvents?'Selected sample parsed: ':
+          parsed===events.length?'Parsing complete: ':'Parsing incomplete or unverified: ')+parsed+' / '+events.length+' events'}</div>
+      {!pending&&excludedOriginalEvents>0&&<div>{excludedOriginalEvents} original {excludedOriginalEvents===1?'event':'events'} excluded.</div>}
       {standardCount===0&&!pending&&events.length>0&&<div>No Stellar standard fields matched in this preview.</div>}
       {fields.length===0?<div>No required fields selected.</div>:
         !pending&&output.map(({field,total,present,missing})=><div key={field}>

@@ -1267,6 +1267,7 @@ export default function AutoParser({
      {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={setOutputGoals}
        draft={draft} setDraft={setDraft} suite={suite}
        originalRawSample={sample}
+       excludedOriginalEvents={parserSetOrigin?.excluded?parserSetOrigin.sourceCount-parserSetOrigin.groupCount:0}
        multipassSourceSample={multiPass?.raw}
        multipassResiduals={multiPass?.raw===sample?multiPass.events.map(event=>event.preview.residuals):undefined}
        multipassRawEvents={multiPass?.raw===sample?multiPass.events.map(event=>sourceTextForByteRange(multiPass.raw,event.startByte,event.endByte)??''):undefined}
