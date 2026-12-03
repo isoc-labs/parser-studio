@@ -33,3 +33,36 @@ test('named file with CRLF retains group and wire identity',async({page})=>{
   await expect(second.getByRole('status')).toContainText('Firewall CEF: 2 events · 2 parsed');
   await expect(page.getByText('analyzed event(s) did not fit wholly within a named sample',{exact:false})).toHaveCount(0);
 });
+
+test('failed named UTF-8 upload keeps existing type bytes and analysis input',async({page})=>{
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const access='{"srcip":"192.0.2.61","dstip":"198.51.100.73","action":"allow","message":"사용자 인증"}';
+  const firewall=[
+    'CEF:0|Example|Edge Policy|3.2|1007|Policy decision|3|src=192.0.2.71 dst=198.51.100.74 act=allow msg=검증',
+    'CEF:0|Example|Edge Policy|3.2|1007|Policy decision|3|src=192.0.2.72 dst=198.51.100.75 act=allow msg=탐지',
+  ].join('\r\n')+'\r\n';
+  const requests:string[]=[];
+  page.on('request',req=>{
+    if(req.method()==='POST'&&req.url().includes('/api/v1/multipass/preview'))requests.push(req.url());
+  });
+  await page.getByLabel('Auto Parser raw logs').fill(access);
+  await page.getByRole('button',{name:'Add Another Log Type',exact:true}).click();
+  await page.getByLabel('Log type name 1').fill('Access');
+  await page.getByLabel('Log type name 2').fill('Firewall');
+  const upload=page.getByLabel('Upload log type 2');
+  await upload.setInputFiles({name:'edge.log',mimeType:'text/plain',buffer:Buffer.from(firewall,'utf8')});
+  await expect(page.getByLabel('Log type sample 2')).toHaveValue(firewall.replace(/\r\n/g,'\n'));
+  await upload.setInputFiles({name:'unreadable.log',mimeType:'text/plain',buffer:Buffer.from([0x61,0xc3,0x28])});
+  await expect(page.getByRole('alert').filter({hasText:'Could not read this log as UTF-8. Existing samples were preserved.'})).toBeVisible();
+  await expect(page.getByLabel('Log type sample 1')).toHaveValue(access);
+  await expect(page.getByLabel('Log type sample 2')).toHaveValue(firewall.replace(/\r\n/g,'\n'));
+  expect(requests).toHaveLength(0);
+  const waiting=page.waitForResponse(res=>res.url().endsWith('/api/v1/multipass/preview-batch'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const response=await waiting;
+  expect(response.ok()).toBe(true);
+  expect(response.request().postDataJSON().raw).toBe(access+'\n'+firewall);
+  await expect(page.getByLabel('Log type entry 1').getByRole('status')).toContainText('1 event · 1 parsed');
+  await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('2 events · 2 parsed');
+});

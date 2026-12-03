@@ -34,6 +34,11 @@
     },
     {
       "file": "tests/named-source-file.spec.ts",
+      "title": "failed named UTF-8 upload keeps existing type bytes and analysis input",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
       "title": "named file with CRLF retains group and wire identity",
       "disposition": "REQUIRED"
     },
