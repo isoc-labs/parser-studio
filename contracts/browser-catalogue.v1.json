@@ -58,6 +58,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "sample replacement invalidates previous output and artifacts · CEF firewall",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "sample replacement invalidates previous output and artifacts · NDJSON gateway",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-scope.spec.ts",
       "title": "mixed KV JSON CEF goal stays scoped across type switches",
       "disposition": "REQUIRED"
