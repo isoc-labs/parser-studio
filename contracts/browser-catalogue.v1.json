@@ -93,6 +93,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-leef.spec.ts",
+      "title": "wrapped multilingual LEEF keeps source spans and identifies a missing output",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-paired.spec.ts",
       "title": "paired required fields identify the exact missing event · CEF firewall policy",
       "disposition": "REQUIRED"

@@ -76,12 +76,13 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
           <strong>{field}</strong>{' · '}{total?present+' / '+total+' events':'Not tested'}
           {missing.length>0&&<>{' · Missing in '+missing.length}
             <button type="button" onClick={()=>{setExample({field,index:missing[0]!});selectEvent?.(missing[0]!);}}>
-              Review {field} in event {events[missing[0]!]?.line??missing[0]!+1}
+              Review {field} in event {missing[0]!+1}
             </button></>}
         </div>)}
     </div>
     {!pending&&focused&&example&&<section aria-label="Missing output example">
-      <strong>{example.field} · event {focused.line}</strong>
+      <strong>{example.field} · event {example.index+1}</strong>
+      {focused.line!==example.index+1&&<small> · Sample line {focused.line}</small>}
       <p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>
       <details><summary>Compare original and output</summary><pre>{focused.raw}</pre><pre>{JSON.stringify(focused.normalized,null,2)}</pre></details>
     </section>}
