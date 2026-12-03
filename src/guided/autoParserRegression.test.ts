@@ -267,3 +267,26 @@ it('reserves support for a verified independent extraction regression',()=>{
  expect(assistedComparisonNextAction({originalPassed:false,typeChanged:false,holdout:[actualLoss]})).toBeUndefined();
  expect(assistedComparisonNextAction({originalPassed:true,typeChanged:true,holdout:[actualLoss]})).toBe('MAP_FIELDS');
 });
+
+it('routes a known-good reordered KV holdout only when the proposal actually loses extraction',()=>{
+  const original=[
+    'action=allow src_ip=192.0.2.11 dst_port=443',
+    'action=deny src_ip=192.0.2.12 dst_port=22',
+  ].join('\n');
+  const independent=[
+    'dst_port=443 action=deny src_ip=198.51.100.21',
+    'src_ip=198.51.100.22 dst_port=22 action=allow',
+  ].join('\n');
+  const baseline:ParserDraft={...createDraft(),format:'kv'};
+  const candidate:ParserDraft={...baseline,format:'regex',
+    pattern:'^action=(?<action>allow|deny) src_ip=(?<src_ip>[0-9.]+) dst_port=(?<dst_port>[0-9]+)$'};
+  const tested=compareCandidate({source:original,baseline:preview(original,baseline),
+    candidate:preview(original,candidate),holdout:{source:independent,
+      baseline:preview(independent,baseline),candidate:preview(independent,candidate)}});
+  expect(tested).toMatchObject({acceptedWithoutRegression:false,holdoutStatus:'TESTED',
+    baseline:{positiveBefore:2,positiveAfter:2,regressions:0},
+    holdout:{positiveBefore:2,positiveAfter:0,regressions:2}});
+  expect(tested.holdout?.events.map(e=>e.reason)).toEqual(['EXTRACTION_NO_MATCH','EXTRACTION_NO_MATCH']);
+  expect(assistedComparisonNextAction({originalPassed:true,typeChanged:false,
+    holdout:tested.holdout?.events})).toBe('SUPPORT');
+});
