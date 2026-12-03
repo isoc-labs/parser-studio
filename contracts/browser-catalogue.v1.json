@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/header-body-collision.spec.ts",
+      "title": "RFC5424 matches a required JSON body address without borrowing the identically named header field",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/wrapped-json-output.spec.ts",
       "title": "RFC5424 JSON manual destination mapping only covers the event that has it",
       "disposition": "REQUIRED"
