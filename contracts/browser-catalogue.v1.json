@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/declared-header-edge.spec.ts",
+      "title": "W3C header changes and malformed row widths preserve distinct source evidence",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/declared-header-edge.spec.ts",
+      "title": "Zeek declared unset, empty and escaped markers remain distinct in source review",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-upload.spec.ts",
       "title": "CRLF paste preserves sample identity and output · CEF policy",
       "disposition": "REQUIRED"
