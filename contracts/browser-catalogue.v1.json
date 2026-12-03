@@ -3,6 +3,16 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/escaped-extension-output.spec.ts",
+      "title": "CEF escaped field-like text never supplies a missing destination port",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/escaped-extension-output.spec.ts",
+      "title": "LEEF escaped field-like text never supplies a missing destination port",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/header-body-collision.spec.ts",
       "title": "RFC5424 matches a required JSON body address without borrowing the identically named header field",
       "disposition": "REQUIRED"
