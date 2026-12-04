@@ -3101,6 +3101,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/utf16-upload-recovery.spec.ts",
+      "title": "UTF-16 uploads preserve the current sample until a UTF-8 file is chosen",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/utf8-upload-limit.spec.ts",
       "title": "64 KiB UTF-8 upload preserves exact bytes and rejects one-byte overflow",
       "disposition": "REQUIRED"

@@ -650,6 +650,7 @@ export default function AutoParser({
      // Keep the original BOM so analysis can account for its UTF-8 bytes.
      const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
      parserSetOriginRef.current=null;setParserSetOrigin(null);setSample(value);setDatasetName(file.name);setSelected(0);setStep(0);
+     setMessage('');
    }catch{setMessage('Only bounded, valid UTF-8 text files can be opened locally.');}
  }
  async function previewMultiPass(){
