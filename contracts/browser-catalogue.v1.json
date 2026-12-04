@@ -58,6 +58,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/mail-unquoted-response.spec.ts",
+      "title": "unquoted mail reply stays out of the readable subset without inventing positional field names",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/mail-unquoted-response.spec.ts",
+      "title": "reviewed generic mail route keeps the complete reply as text without a normalized decision",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/mail-relay-source-role.spec.ts",
       "title": "mail relay and quoted delivery text stay distinct from security action and source address",
       "disposition": "REQUIRED"
