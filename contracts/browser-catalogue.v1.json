@@ -319,6 +319,11 @@
     },
     {
       "file": "tests/required-output-replace.spec.ts",
+      "title": "late analysis from older uploaded sample cannot replace the current verdict",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-replace.spec.ts",
       "title": "sample replacement invalidates previous output and artifacts · CEF firewall",
       "disposition": "REQUIRED"
     },
