@@ -93,6 +93,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/tls-scope-boolean.spec.ts",
+      "title": "boolean scope review counts explicit false but not missing scope in TLS logs",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/load-balancer-port-output.spec.ts",
       "title": "upstream port review distinguishes numeric output from explicit null and empty string",
       "disposition": "REQUIRED"
