@@ -58,6 +58,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/dhcp-address-role.spec.ts",
+      "title": "DHCP packet source zero is explicit and offered addresses never replace missing source",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/windows-event-format.spec.ts",
       "title": "Windows Event XML stays unverified; independently supplied JSON maps only the structured address",
       "disposition": "REQUIRED"
