@@ -3076,6 +3076,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/utf8-upload-limit.spec.ts",
+      "title": "64 KiB UTF-8 upload preserves exact bytes and rejects one-byte overflow",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/vendor-holdout-native-20261126.spec.ts",
       "title": "holdout actual parser download h_checkpoint_logexporter",
       "disposition": "REQUIRED"
