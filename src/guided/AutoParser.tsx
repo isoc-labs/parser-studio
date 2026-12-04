@@ -654,15 +654,15 @@ export default function AutoParser({
  }
  async function previewMultiPass(){
   if(!sample.trim()||multiPassBusy)return;
-  if(namedLogValidation&&!namedLogValidation.ok){
-    setMultiPassNotice('Every log type needs a unique name and at least one sample before analysis.');
-    return;
-  }
   // The server refuses more than 64 KiB; do not start a run that cannot succeed
   // and do not call it a failure worth retrying. The event count is not checked
   // here because one logical event may span several physical lines.
   if(new TextEncoder().encode(sample).byteLength>MAX_LOCAL_TEXT){
     setMultiPass(null);setMultiPassNotice(SAMPLE_TOO_LARGE_NOTICE);
+    return;
+  }
+  if(namedLogValidation&&!namedLogValidation.ok){
+    setMultiPassNotice('Every log type needs a unique name and at least one sample before analysis.');
     return;
   }
   const original=sample;setMultiPass(null);setMultiPassEvent(0);setSelectedMultiPass(null);

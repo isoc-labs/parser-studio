@@ -249,6 +249,11 @@
     },
     {
       "file": "tests/named-source-file.spec.ts",
+      "title": "named UTF-8 files count the group separator in the combined byte cap",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
       "title": "named file with CRLF retains group and wire identity",
       "disposition": "REQUIRED"
     },

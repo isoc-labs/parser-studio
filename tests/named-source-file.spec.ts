@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {test,expect} from '@playwright/test';
 import {enterSyntheticParserIdentity} from './support/parserIdentity';
 
@@ -65,4 +66,73 @@ test('failed named UTF-8 upload keeps existing type bytes and analysis input',as
   expect(response.request().postDataJSON().raw).toBe(access+'\n'+firewall);
   await expect(page.getByLabel('Log type entry 1').getByRole('status')).toContainText('1 event · 1 parsed');
   await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('2 events · 2 parsed');
+});
+
+test('named UTF-8 files count the group separator in the combined byte cap',async({page})=>{
+  test.setTimeout(65000);
+  const count=80;
+  const max=64*1024;
+  const group=(kind:string,target:number)=>{
+    const rows=Array.from({length:count},(_,index)=>({
+      event_type:kind,id:index+1,message:'검증😀'.repeat(30),
+    }));
+    const asJson=()=>rows.map(row=>JSON.stringify(row)).join('\n');
+    const remaining=target-Buffer.byteLength(asJson());
+    expect(remaining).toBeGreaterThan(0);
+    for(let i=0;i<remaining;i++) rows[i%count].message+='x';
+    const text=asJson();
+    expect(Buffer.byteLength(text)).toBe(target);
+    return text;
+  };
+  const first=group('access',max/2);
+  const second=group('policy',max/2);
+  const corrected=second.replace(/x"}$/,'"}');
+  expect(Buffer.byteLength(first+'\n'+second)).toBe(max+1);
+  const combined=first+'\n'+corrected;
+  expect(Buffer.byteLength(combined)).toBe(max);
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const calls:string[]=[];
+  page.on('request',req=>{
+    if(req.method()==='POST'&&req.url().includes('/api/v1/multipass/preview'))
+      calls.push(req.postDataJSON().raw);
+  });
+  await page.getByRole('button',{name:'Add Another Log Type',exact:true}).click();
+  await page.getByLabel('Log type name 1').fill('Access');
+  await page.getByLabel('Log type name 2').fill('Policy');
+  const file1=page.getByLabel('Upload log type 1');
+  const file2=page.getByLabel('Upload log type 2');
+  const sample1=page.getByLabel('Log type sample 1');
+  const sample2=page.getByLabel('Log type sample 2');
+  const upload=(name:string,raw:string)=>({name,mimeType:'text/plain',buffer:Buffer.from(raw,'utf8')});
+  await file1.setInputFiles(upload('access.json',first));
+  await expect(sample1).toHaveValue(first);
+  await file2.setInputFiles(upload('policy.json',second));
+  await expect(sample2).toHaveValue(second);
+  const panel=page.getByLabel('Named log type samples');
+  const limit=panel.getByRole('alert').filter({hasText:'The combined sample exceeds 64 KiB.'});
+  await expect(limit).toBeVisible();
+  const analyze=page.getByRole('button',{name:'Analyze Logs',exact:true});
+  await analyze.click();
+  await expect(page.getByText(/Analysis was not started: the sample is larger than 64 KiB/)).toBeVisible();
+  await expect(page.getByText(/Every log type needs a unique name/)).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+  await expect(sample1).toHaveValue(first);
+  await expect(sample2).toHaveValue(second);
+
+  await file2.setInputFiles(upload('policy-corrected.json',corrected));
+  await expect(sample2).toHaveValue(corrected);
+  await expect(sample1).toHaveValue(first);
+  await expect(limit).toHaveCount(0);
+  expect(calls).toHaveLength(0);
+  const wait=page.waitForResponse(res=>res.url().endsWith('/api/v1/multipass/preview-batch')&&
+    res.request().postDataJSON().raw===combined);
+  await analyze.click();
+  const response=await wait;
+  expect(response.ok()).toBe(true);
+  const result=await response.json();
+  expect(result).toMatchObject({sourceBytes:max,eventCount:2*count,
+    sourceSha256:createHash('sha256').update(combined).digest('hex')});
+  await expect(page.getByLabel('Log type entry 1').getByRole('status')).toContainText('Access: 80 events · 80 parsed');
+  await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('Policy: 80 events · 80 parsed');
 });
