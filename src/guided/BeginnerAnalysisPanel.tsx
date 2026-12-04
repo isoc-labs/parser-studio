@@ -77,6 +77,7 @@ function repeatedFieldNames(raw:string,preview?:MultiPassSourcePreview):string[]
   }
   return [...names];
 }
+const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
 function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
   // A JSON number that cannot be kept as written: say which number and that no parsing rule repairs it.
   const unsafeNumber=code.toUpperCase().includes('JSON_NUMBER_PRECISION_UNSAFE')?unsafeJsonNumberExplanation(raw):null;
@@ -96,6 +97,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
       '. Every value is kept in its original order and none is overwritten, but parser files are not created automatically while a field is repeated.';
   }
   const known:Record<string,string>={
+    [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
@@ -164,6 +166,11 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
 function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split'|'source';label:string;text:string}{
   const syntax=preview.syntax.toUpperCase();
   const issues=preview.issues.join(' ').toUpperCase();
+  if(preview.issues.includes(JSON_KEY_REVIEW))return {
+    kind:'source',
+    label:'Check the JSON field names and export again',
+    text:'Check the original exporter for repeated or unsupported field names, then analyze a fresh export. Do not choose between repeated values in a parsing rule.',
+  };
   if(needsFreshTransportSample(preview))return {
     kind:'source',
     label:'Upload a fresh log export',
@@ -329,6 +336,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     :events.map((event,index)=>({event,index})).filter(x=>x.event.preview.status!=='SOURCE_PARSED');
   const current=problems[selected]??problems[0]??null;
   const raw=current?eventRaw(source,current.event):'';
+  const jsonKeyReview=Boolean(current?.event.preview.issues.includes(JSON_KEY_REVIEW));
   const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired):null;
   const preservedSpans=current?.event.preview.spans??[];
   const textRecovery=Boolean(current&&!parserRuleReviewRequired&&rec&&
@@ -337,7 +345,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -424,9 +432,11 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
       </label>}
       <h3>{parserRuleReviewRequired
         ?'Fields extracted — parser rule needs review'
+        :jsonKeyReview?'JSON field names need review'
         :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
       <p>{parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
+        :jsonKeyReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
         :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered
           ?', but this event still needs a fix. Fix it, or create the parser for the readable events below; this event is then left out and never shown as parsed.'
