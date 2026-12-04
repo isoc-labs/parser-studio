@@ -28,6 +28,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/java-trace-source-boundary.spec.ts",
+      "title": "Java blank-line framing is withdrawn for a truncated cause and keeps complete events separate",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/web-access-residual.spec.ts",
       "title": "quoted web access logs retain exact request and timezone without claiming a parser",
       "disposition": "REQUIRED"
