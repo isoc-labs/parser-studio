@@ -58,6 +58,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/waf-decision-output.spec.ts",
+      "title": "WAF decision coverage does not infer an action from the HTTP response",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/dns-address-role.spec.ts",
       "title": "DNS resolver and answer addresses never stand in for a missing client address",
       "disposition": "REQUIRED"
