@@ -28,6 +28,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/cloud-batch-envelope.spec.ts",
+      "title": "cloud audit batch strings are preserved without becoming normalized member events",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-batch-envelope.spec.ts",
+      "title": "explicitly unpacked cloud audit events emit only their own source address",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/cloud-ip-output.spec.ts",
       "title": "CloudTrail selected client address does not fall back to a forwarded string or array",
       "disposition": "REQUIRED"
