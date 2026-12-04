@@ -79,6 +79,7 @@ function repeatedFieldNames(raw:string,preview?:MultiPassSourcePreview):string[]
 }
 const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
 const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
+const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
 function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
   // A JSON number that cannot be kept as written: say which number and that no parsing rule repairs it.
   const unsafeNumber=code.toUpperCase().includes('JSON_NUMBER_PRECISION_UNSAFE')?unsafeJsonNumberExplanation(raw):null;
@@ -98,6 +99,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
       '. Every value is kept in its original order and none is overwritten, but parser files are not created automatically while a field is repeated.';
   }
   const known:Record<string,string>={
+    [JSON_CHARACTER_REVIEW]:'This JSON contains an incomplete Unicode escape. The original text was kept without substituting a character.',
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
@@ -171,6 +173,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'source',
     label:'Export the exact number as text',
     text:'Have the log exporter write the exact value in quotes, then analyze a fresh sample. A parsing rule cannot recover digits lost to rounding.',
+  };
+  if(preview.issues.includes(JSON_CHARACTER_REVIEW))return {
+    kind:'source',
+    label:'Export a fresh JSON sample with complete characters',
+    text:'Check the log exporter for incomplete Unicode escapes, then analyze a fresh sample. A parsing rule cannot tell which character was intended.',
   };
   if(preview.issues.includes(JSON_KEY_REVIEW))return {
     kind:'source',
@@ -343,6 +350,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const current=problems[selected]??problems[0]??null;
   const raw=current?eventRaw(source,current.event):'';
   const jsonKeyReview=Boolean(current?.event.preview.issues.includes(JSON_KEY_REVIEW));
+  const jsonCharacterReview=Boolean(current?.event.preview.issues.includes(JSON_CHARACTER_REVIEW));
   const numberExplanation=current&&(parserRuleReviewRequired||current.event.preview.issues.includes(JSON_NUMBER_REVIEW))
     ?unsafeJsonNumberExplanation(raw):null;
   const numberReview=Boolean(numberExplanation||current?.event.preview.issues.includes(JSON_NUMBER_REVIEW));
@@ -354,7 +362,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&!jsonKeyReview&&!numberReview&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!numberReview&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -443,11 +451,12 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
         :parserRuleReviewRequired
         ?'Fields extracted — parser rule needs review'
         :jsonKeyReview?'JSON field names need review'
+        :jsonCharacterReview?'JSON characters need review'
         :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
       <p>{numberReview?<>Parser Studio kept this event, but cannot create a parser that would round its original number.</>
         :parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
-        :jsonKeyReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
+        :jsonKeyReview||jsonCharacterReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
         :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered
           ?', but this event still needs a fix. Fix it, or create the parser for the readable events below; this event is then left out and never shown as parsed.'

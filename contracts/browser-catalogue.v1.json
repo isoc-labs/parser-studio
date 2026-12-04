@@ -28,6 +28,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/ndjson-audit-unicode.spec.ts",
+      "title": "NDJSON audit preserves exact Unicode source and excludes an incomplete escape",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/ndjson-audit-number.spec.ts",
       "title": "NDJSON audit ID precision guidance distinguishes unsafe numeric input from exact quoted IDs",
       "disposition": "REQUIRED"
