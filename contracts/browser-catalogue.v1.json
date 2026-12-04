@@ -328,6 +328,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/preview-retry-upload.spec.ts",
+      "title": "temporary preview failure preserves uploaded bytes for explicit retry",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-replace.spec.ts",
       "title": "late analysis from older uploaded sample cannot replace the current verdict",
       "disposition": "REQUIRED"
