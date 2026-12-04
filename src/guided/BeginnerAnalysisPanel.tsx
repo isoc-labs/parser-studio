@@ -78,6 +78,7 @@ function repeatedFieldNames(raw:string,preview?:MultiPassSourcePreview):string[]
   return [...names];
 }
 const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
+const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
 function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
   // A JSON number that cannot be kept as written: say which number and that no parsing rule repairs it.
   const unsafeNumber=code.toUpperCase().includes('JSON_NUMBER_PRECISION_UNSAFE')?unsafeJsonNumberExplanation(raw):null;
@@ -163,9 +164,14 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(syntax.includes('KV'))return 'key/value fields';
   return 'security log structure';
 }
-function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split'|'source';label:string;text:string}{
+function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false,numberReview=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split'|'source';label:string;text:string}{
   const syntax=preview.syntax.toUpperCase();
   const issues=preview.issues.join(' ').toUpperCase();
+  if(numberReview)return {
+    kind:'source',
+    label:'Export the exact number as text',
+    text:'Have the log exporter write the exact value in quotes, then analyze a fresh sample. A parsing rule cannot recover digits lost to rounding.',
+  };
   if(preview.issues.includes(JSON_KEY_REVIEW))return {
     kind:'source',
     label:'Check the JSON field names and export again',
@@ -337,7 +343,10 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const current=problems[selected]??problems[0]??null;
   const raw=current?eventRaw(source,current.event):'';
   const jsonKeyReview=Boolean(current?.event.preview.issues.includes(JSON_KEY_REVIEW));
-  const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired):null;
+  const numberExplanation=current&&(parserRuleReviewRequired||current.event.preview.issues.includes(JSON_NUMBER_REVIEW))
+    ?unsafeJsonNumberExplanation(raw):null;
+  const numberReview=Boolean(numberExplanation||current?.event.preview.issues.includes(JSON_NUMBER_REVIEW));
+  const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired,numberReview):null;
   const preservedSpans=current?.event.preview.spans??[];
   const textRecovery=Boolean(current&&!parserRuleReviewRequired&&rec&&
     (rec.kind==='message'||rec.kind==='text'||
@@ -345,7 +354,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&!jsonKeyReview&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!numberReview&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -405,8 +414,8 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
               ?'Parser Studio extracted every source value, but this positional CSV does not contain trustworthy field names. Keep temporary names or enter your own before continuing.'
               :'Parser Studio extracted the source values, but this positional CSV still needs a matching separator plus column names before continuing.'
           :parserRuleReviewRequired
-          ?(current&&unsafeJsonNumberExplanation(raw)
-            ?'Parser Studio read every value, but an event holds a number that cannot be kept exactly, so parser files are not created. No log data was discarded.'
+          ?(numberReview
+            ?'The source preview finished, but an event holds a number that cannot be kept exactly, so parser files are not created. No log data was discarded.'
             :'Parser Studio read every value, but it cannot build the parser files for this log shape on its own yet. Use Fix with ChatGPT below. No log data was discarded.')
           :problems.length
           ?`${problems.length} event${problems.length===1?' needs':'s need'} attention. Pick one below to see why and what to do next.`
@@ -430,11 +439,13 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
           {problems.map((item,i)=><option key={item.index} value={i}>Event {item.index+1} · {parserRuleReviewRequired?'Parser rule needs review':problemTitle(item.event.preview)}</option>)}
         </select>
       </label>}
-      <h3>{parserRuleReviewRequired
+      <h3>{numberReview?'Number precision needs review'
+        :parserRuleReviewRequired
         ?'Fields extracted — parser rule needs review'
         :jsonKeyReview?'JSON field names need review'
         :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
-      <p>{parserRuleReviewRequired
+      <p>{numberReview?<>Parser Studio kept this event, but cannot create a parser that would round its original number.</>
+        :parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
         :jsonKeyReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
         :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
@@ -453,7 +464,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
       <div className="beginner-problem-details">
         <div><strong>What needs attention</strong>
           {parserRuleReviewRequired
-            ?<p>{unsafeJsonNumberExplanation(raw)??'The source field values are available. Parser Studio has not yet validated a downloadable parser rule for this log shape.'}</p>
+            ?<p>{numberExplanation??'The source field values are available. Parser Studio has not yet validated a downloadable parser rule for this log shape.'}</p>
             :current.event.preview.issues.length
               ?<ul>{current.event.preview.issues.map(code=><li key={code}>{plainIssue(code,raw,current.event.preview)}</li>)}</ul>
               :<p>Parser Studio could not produce a complete trustworthy field set for this event.</p>}

@@ -28,6 +28,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/ndjson-audit-number.spec.ts",
+      "title": "NDJSON audit ID precision guidance distinguishes unsafe numeric input from exact quoted IDs",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ndjson-audit-number.spec.ts",
+      "title": "NDJSON audit keeps a long unquoted integer out of the readable subset",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/ndjson-repeated-decision.spec.ts",
       "title": "NDJSON audit entries with repeated decisions are excluded from the readable subset",
       "disposition": "REQUIRED"
