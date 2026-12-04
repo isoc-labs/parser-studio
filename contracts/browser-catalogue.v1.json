@@ -98,6 +98,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/ipv6-flow-address-role.spec.ts",
+      "title": "IPv6 flow mapping excludes translated and observer addresses when initiator is absent",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/dns-address-role.spec.ts",
       "title": "DNS resolver and answer addresses never stand in for a missing client address",
       "disposition": "REQUIRED"
