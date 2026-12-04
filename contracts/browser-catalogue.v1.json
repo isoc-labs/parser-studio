@@ -153,6 +153,16 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "named pasted and uploaded CSV keep quoted LF and CRLF records within their own group",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "a quoted CSV record spanning pasted and uploaded named samples cannot qualify for export",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/named-source-file.spec.ts",
       "title": "named file with CRLF retains group and wire identity",
       "disposition": "REQUIRED"
