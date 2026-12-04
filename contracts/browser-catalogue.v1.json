@@ -58,6 +58,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/windows-event-format.spec.ts",
+      "title": "Windows Event XML stays unverified; independently supplied JSON maps only the structured address",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/mail-unquoted-response.spec.ts",
       "title": "unquoted mail reply stays out of the readable subset without inventing positional field names",
       "disposition": "REQUIRED"
