@@ -9,6 +9,11 @@
     },
     {
       "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted excludes reused logs from independent evidence before allowing fresh examples",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
       "title": "Assisted timestamp approval expires when independent examples are edited",
       "disposition": "REQUIRED"
     },

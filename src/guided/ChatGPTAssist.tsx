@@ -354,7 +354,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
         sourceLine:event.line,extracted:event.fields,normalized:event.normalized,
         status:event.status,
       })),null,2).slice(0,12000);
-      setComparison({candidate:proposal.candidate,value:result,qualified,evidence,fieldsPreview,variation,originalSuite:candidate,extraSuite:candidateHoldout});
+      setComparison({candidate:proposal.candidate,value:result,qualified,evidence,fieldsPreview,variation,originalSuite:candidate,extraSuite:result.holdoutStatus==='TESTED'?candidateHoldout:null});
       if(!typeCoverage.ok)
         setNotice('Log type review required: '+typeCoverage.reason+' No rules changed.');
       else if(result.holdoutStatus==='REJECTED'&&result.holdoutIndependence&&!result.holdoutIndependence.ok){
@@ -627,7 +627,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
           {comparison&&<div role="status" aria-label="ChatGPT fix test result">
             <span>Original logs still pass: {originalLogsStillPass(comparison.value)?'YES':'NO'}</span>
             <span>Additional logs tested: {comparison.value.holdoutStatus==='TESTED'?'YES':'NO'}</span>
-            <span>Evidence level: {comparison.evidence==='SAMPLE_ONLY'?'ORIGINAL SAMPLE ONLY':'INDEPENDENT EXAMPLES'}</span>
+            <span>Evidence level: {comparison.value.holdoutStatus==='TESTED'?'INDEPENDENT EXAMPLES':'ORIGINAL SAMPLE ONLY'}</span>
             {comparison.evidence==='SAMPLE_ONLY'&&<span>Controlled value variation: {comparison.variation} (synthetic check, not an independent log)</span>}
             <span>Overall test: {comparison.qualified?(comparison.evidence==='SAMPLE_ONLY'?'SAMPLE PASS (NOT GENERALIZED)':'PASS'):'FAILED'}</span>
             {!comparison.qualified&&<span aria-label="ChatGPT fix rejection details">
@@ -645,7 +645,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
              <strong>Additional sample output check</strong>
              {checkRequiredOutput(comparison.extraSuite.events,requiredFields).map(row=><div key={row.field}>{row.field} · {row.present} / {row.total} events</div>)}
            </section>}
-           {comparison?.evidence==='INDEPENDENT'&&namedLogTypes&&<p>Additional samples were checked as a set. Log types not represented in those examples remain unverified.</p>}
+           {comparison?.value.holdoutStatus==='TESTED'&&namedLogTypes&&<p>Additional samples were checked as a set. Log types not represented in those examples remain unverified.</p>}
            {!baselineUnchanged&&comparison?.qualified&&<label className="auto-parser-persist-label">
             <input type="checkbox" aria-label={comparison.evidence==='SAMPLE_ONLY'
               ?'Approve sample-only draft':'Approve tested ChatGPT fix'}

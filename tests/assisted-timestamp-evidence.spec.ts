@@ -91,3 +91,43 @@ test('Assisted timestamp approval expires when independent examples are edited',
  await apply.click();
  await expect(page.getByLabel('ChatGPT created parser files')).toContainText('target behavior remains NOT VERIFIED');
 });
+test('Assisted excludes reused logs from independent evidence before allowing fresh examples',async({page})=>{
+ test.setTimeout(100000);
+ await prepare(page);
+ await propose(page);
+ await page.getByRole('button',{name:'Test Original Sample Only'}).click();
+ const result=page.getByLabel('ChatGPT fix test result');
+ await expect(result).toContainText('SAMPLE PASS (NOT GENERALIZED)');
+ await expect(result).toContainText('Evidence level: ORIGINAL SAMPLE ONLY');
+ await requireTime(page);
+ const apply=page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true});
+ await page.getByLabel('Approve sample-only draft').check();
+ await expect(apply).toBeEnabled();
+ const [first,second]=original.split('\n');
+ const cases=[
+   [original,'same as the original sample'],
+   [[second,first,second].join('\n'),'same as the original sample'],
+   [[first,independent].join('\n'),'1 additional example(s) also appear in the original sample'],
+ ];
+ for(const [logs,reason] of cases){
+   await page.getByLabel('Additional ChatGPT test logs').fill(logs);
+   await expect(apply).toBeDisabled();
+   await page.getByLabel('Confirm test examples are different').check();
+   await page.getByRole('button',{name:'Test Proposed Fix',exact:true}).click();
+   await expect(result.getByLabel('ChatGPT fix rejection details')).toContainText(reason);
+   await expect(result).toContainText('Additional logs tested: NO');
+   await expect(result).toContainText('Original logs still pass: YES');
+   await expect(result).toContainText('Evidence level: ORIGINAL SAMPLE ONLY');
+   await expect(page.getByLabel('Additional sample output check')).toHaveCount(0);
+   await expect(page.getByLabel('Approve tested ChatGPT fix')).toHaveCount(0);
+   await expect(page.getByRole('link',{name:'Contact Stellar Cyber Support'})).toHaveCount(0);
+   await expect(apply).toBeDisabled();
+ }
+ await testHoldout(page,independent);
+ await expect(result).toContainText('Evidence level: INDEPENDENT EXAMPLES');
+ await expect(result).toContainText('Overall test: PASS');
+ await expect(page.getByLabel('Additional sample output check')).toContainText('timestamp · 2 / 2 events');
+ await expect(apply).toBeDisabled();
+ await page.getByLabel('Approve tested ChatGPT fix').check();
+ await expect(apply).toBeEnabled();
+});
