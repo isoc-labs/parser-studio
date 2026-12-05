@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import type {ResidualRegion} from './residualProvenance';
 import {unsafeJsonNumberExplanation} from './unsafeJsonNumbers';
 import {independentKeyValuePairs} from '../grammar/parseStatus';
@@ -333,6 +333,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const [promptOpen,setPromptOpen]=useState(false);
   const [promptText,setPromptText]=useState('');
   const [promptBusy,setPromptBusy]=useState(false);
+  const promptRevision=useRef(0);
   const [copyStatus,setCopyStatus]=useState('');
   const sourceParsed=events.filter(x=>x.preview.status==='SOURCE_PARSED').length;
   const multilineCsvNeedsReview=events.some(event=>event.preview.issues.some(
@@ -384,17 +385,20 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   };
   const openPrompt=async()=>{
     if(!current||!rec||promptBusy)return;
+    const revision=++promptRevision.current;
     setPromptBusy(true);setCopyStatus('');
     try{
       const value=await buildBeginnerRepairPrompt({
         fullSource:source,eventSource:raw,preview:current.event.preview,
         draft,suite,recommendation:rec,
       });
+      if(revision!==promptRevision.current)return;
       setPromptText(value);setPromptOpen(true);
     }catch{
+      if(revision!==promptRevision.current)return;
       setPromptText('');setPromptOpen(false);
       setCopyStatus('Parser Studio could not build a trusted repair prompt from the current source.');
-    }finally{setPromptBusy(false);}
+    }finally{if(revision===promptRevision.current)setPromptBusy(false);}
   };
   const copyPrompt=async()=>{
     if(!promptText)return;
@@ -446,7 +450,11 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     </p>}
     {current&&<div className="beginner-problem" aria-label="Parse problem inspector">
       {problems.length>1&&<label>Problem to review
-        <select aria-label="Problem event" value={selected} onChange={e=>{setSelected(Number(e.target.value));setPromptOpen(false);setPromptText('');setCopyStatus('');}}>
+        <select aria-label="Problem event" value={selected} onChange={e=>{
+          // A delayed prompt for the previous problem must not reopen under this event.
+          promptRevision.current++;
+          setSelected(Number(e.target.value));setPromptOpen(false);setPromptText('');setCopyStatus('');setPromptBusy(false);
+        }}>
           {problems.map((item,i)=><option key={item.index} value={i}>Event {item.index+1} · {parserRuleReviewRequired?'Parser rule needs review':problemTitle(item.event.preview)}</option>)}
         </select>
       </label>}

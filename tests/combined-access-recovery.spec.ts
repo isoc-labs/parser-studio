@@ -41,13 +41,34 @@ test('partially parsed combined access logs keep both originals and offer a loca
   const review=page.getByRole('button',{name:'Review Fields',exact:true});
   await expect(review).toBeDisabled();
   await expect(inspector.locator('.beginner-problem-source pre')).toHaveText(rows[0]!);
+  // Delay only the first event's local prompt hash. Backend analysis is already complete.
+  await page.evaluate(raw=>{
+    const digest=crypto.subtle.digest.bind(crypto.subtle);
+    type Gate=Window&{releaseFirstPrompt?:()=>void};
+    const state=window as Gate;
+    let intercepted=false;
+    crypto.subtle.digest=async(algorithm,data)=>{
+      if(!intercepted&&new TextDecoder().decode(data)===raw){
+        intercepted=true;
+        await new Promise<void>(release=>{state.releaseFirstPrompt=release;});
+      }
+      return digest(algorithm,data);
+    };
+  },rows[0]!);
+  await inspector.getByRole('button',{name:'Fix with ChatGPT',exact:true}).click();
+  await page.waitForFunction(()=>typeof (window as Window&{releaseFirstPrompt?:()=>void}).releaseFirstPrompt==='function');
   await inspector.getByLabel('Problem event').selectOption({index:1});
+  await page.evaluate(()=>{
+    (window as Window&{releaseFirstPrompt?:()=>void}).releaseFirstPrompt?.();
+  });
+  await expect(inspector.getByRole('button',{name:'Fix with ChatGPT',exact:true})).toBeEnabled();
+  await expect(inspector.getByLabel('ChatGPT repair prompt',{exact:true})).toHaveCount(0);
   await expect(inspector.locator('.beginner-problem-source pre')).toHaveText(rows[1]!);
   await inspector.getByRole('button',{name:'Fix with ChatGPT',exact:true}).click();
   const repair=inspector.getByLabel('ChatGPT repair prompt',{exact:true});
   await expect(repair).toContainText('never sends it automatically');
   const prompt=repair.getByLabel('Generated ChatGPT repair prompt');
-  await expect(prompt).toHaveValue(/GET \/not-found HTTP\/1\.1/);
+  await expect(prompt).toHaveValue(/Original problem event:[\s\S]*?BEGIN PROBLEM EVENT[^\n]*\n[^\n]*GET \/not-found HTTP\/1\.1/);
   await expect(review).toBeDisabled();
   await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
   expect(requests.filter(url=>new URL(url).origin!==origin)).toEqual([]);
