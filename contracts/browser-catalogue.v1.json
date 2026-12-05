@@ -279,6 +279,11 @@
     },
     {
       "file": "tests/named-source-file.spec.ts",
+      "title": "a slow named upload does not undo a different type edit or upload",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
       "title": "failed named UTF-8 upload keeps existing type bytes and analysis input",
       "disposition": "REQUIRED"
     },

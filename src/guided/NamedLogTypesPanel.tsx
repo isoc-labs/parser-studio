@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {Plus,Trash2} from 'lucide-react';
 import type {NamedLogAnalysis,NamedLogType} from './namedLogTypes';
 import {MAX_NAMED_LOG_BYTES,MAX_NAMED_LOG_TYPES,
@@ -17,6 +17,13 @@ export default function NamedLogTypesPanel({
   groups,onEnable,onChange,onExit,analysis,
 }:Props){
   const [fileError,setFileError]=useState('');
+  const currentGroups=useRef(groups);
+  const pendingUploads=useRef(new Map<string,symbol>());
+  currentGroups.current=groups;
+  useEffect(()=>{
+    const uploads=pendingUploads.current;
+    return ()=>{uploads.clear();};
+  },[]);
   if(!groups)return <section className="named-log-intro" aria-label="Add multiple log types">
     <p><strong>Have Threat, User or other types?</strong> Add and review them together.</p>
     <button type="button" onClick={onEnable} className="named-log-add">
@@ -25,19 +32,32 @@ export default function NamedLogTypesPanel({
   </section>;
   const validation=validateNamedLogs(groups);
   const edit=(id:string,update:Partial<NamedLogType>)=>{
+    const current=currentGroups.current;
+    if(!current?.some(group=>group.id===id))return;
     setFileError('');
-    onChange(groups.map(group=>group.id===id?{...group,...update}:group));
+    const next=current.map(group=>group.id===id?{...group,...update}:group);
+    // Two file reads can settle before the next render; keep both edits.
+    currentGroups.current=next;
+    onChange(next);
   };
   const upload=async(id:string,file?:File)=>{
     if(!file)return;
-    if(file.size>MAX_NAMED_LOG_BYTES){
-      setFileError('That file exceeds 64 KiB. Choose a smaller text sample.');return;
-    }
+    const token=Symbol();
+    const uploads=pendingUploads.current;
+    uploads.set(id,token);
+    const current=()=>uploads.get(id)===token&&currentGroups.current?.some(group=>group.id===id);
     try{
-      const sample=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+      if(file.size>MAX_NAMED_LOG_BYTES){
+        setFileError('That file exceeds 64 KiB. Choose a smaller text sample.');return;
+      }
+      const raw=await file.arrayBuffer();
+      if(!current())return;
+      const sample=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw);
       edit(id,{sample});
     }catch{
-      setFileError('Could not read this log as UTF-8. Existing samples were preserved.');
+      if(current())setFileError('Could not read this log as UTF-8. Existing samples were preserved.');
+    }finally{
+      if(uploads.get(id)===token)uploads.delete(id);
     }
   };
   const add=()=>{
@@ -75,7 +95,10 @@ export default function NamedLogTypesPanel({
           </div>
           <label className="named-log-sample-label">Sample logs for {group.name||'Log Type '+(index+1)}
             <textarea aria-label={'Log type sample '+(index+1)} rows={4}
-              spellCheck={false} value={group.sample} onChange={event=>edit(group.id,{sample:event.target.value})}
+              spellCheck={false} value={group.sample} onChange={event=>{
+                pendingUploads.current.delete(group.id);
+                edit(group.id,{sample:event.target.value});
+              }}
               placeholder="Paste one or more original log events here. Keep values and event boundaries intact."/>
           </label>
           <div className="named-log-card-bottom">

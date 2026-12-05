@@ -136,3 +136,49 @@ test('named UTF-8 files count the group separator in the combined byte cap',asyn
   await expect(page.getByLabel('Log type entry 1').getByRole('status')).toContainText('Access: 80 events · 80 parsed');
   await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('Policy: 80 events · 80 parsed');
 });
+
+test('a slow named upload does not undo a different type edit or upload',async({page})=>{
+  test.setTimeout(65000);
+  const access='{"srcip":"192.0.2.81","action":"allow","message":"접근"}';
+  const firewall='{"srcip":"192.0.2.82","action":"deny","message":"방화벽"}\r\n';
+  type UploadState=Window&{releaseNamedUpload?:()=>void;namedBytesReturned?:boolean};
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  await page.getByRole('button',{name:'Add Another Log Type',exact:true}).click();
+  await page.evaluate(()=>{
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=async function(){
+      if(this.name!=='slow-access.json')return read.call(this);
+      const state=window as Window&{releaseNamedUpload?:()=>void;namedBytesReturned?:boolean};
+      await new Promise<void>(resolve=>{state.releaseNamedUpload=resolve;});
+      const bytes=await read.call(this);
+      setTimeout(()=>{state.namedBytesReturned=true;},0);
+      return bytes;
+    };
+  });
+  await page.getByLabel('Upload log type 1').setInputFiles({
+    name:'slow-access.json',mimeType:'application/json',buffer:Buffer.from(access),
+  });
+  await page.waitForFunction(()=>typeof (window as UploadState).releaseNamedUpload==='function');
+  await page.getByLabel('Log type name 2').fill('Firewall after upload started');
+  await page.getByLabel('Upload log type 2').setInputFiles({
+    name:'firewall.json',mimeType:'application/json',buffer:Buffer.from(firewall),
+  });
+  const second=page.getByLabel('Log type sample 2');
+  await expect(second).toHaveValue(firewall.replace('\r\n','\n'));
+  await page.evaluate(()=>(window as UploadState).releaseNamedUpload?.());
+  await page.waitForFunction(()=>(window as UploadState).namedBytesReturned===true);
+  await expect(page.getByLabel('Log type sample 1')).toHaveValue(access);
+  await expect(page.getByLabel('Log type name 2')).toHaveValue('Firewall after upload started');
+  await expect(second).toHaveValue(firewall.replace('\r\n','\n'));
+
+  const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const response=await pending;
+  const expected=access+'\n'+firewall;
+  expect(response.request().postDataJSON().raw).toBe(expected);
+  expect(await response.json()).toMatchObject({
+    sourceSha256:createHash('sha256').update(expected).digest('hex'),
+    sourceBytes:Buffer.byteLength(expected),eventCount:2,
+  });
+});
