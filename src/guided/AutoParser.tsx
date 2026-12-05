@@ -398,6 +398,8 @@ export default function AutoParser({
    setStep(target);
  }
  const currentPair=!requiredOutputMissing&&pair?.key===identity?pair.value:null;
+ const originalSubset=parserSetOrigin?.excluded&&parserSetOrigin.groupSource===sample?parserSetOrigin:null;
+ const originalExcluded=originalSubset?originalSubset.sourceCount-originalSubset.groupCount:0;
  const currentEvidence=!requiredOutputMissing&&evidence?.key===identity?evidence:null;
  const currentStructural=structural?.key===identity?structural.value:null;
  const parserSetCandidates=currentStructural?.status==='CANDIDATES'?
@@ -1327,6 +1329,10 @@ export default function AutoParser({
              <span>DRAFT files were generated. Native runtime and Stellar target verification are separate; nothing was deployed.</span></>
            :<><strong><CheckCircle2 size={17}/> Parser files created successfully</strong>
              <span>The browser samples passed and DRAFT files were generated. Native runtime and Stellar target verification are separate; nothing was deployed.</span></>}
+         {originalSubset&&originalExcluded>0&&<span role="note" aria-label="Draft coverage of original logs">
+           These draft files were tested on {originalSubset.groupCount} of {originalSubset.sourceCount} original events.{' '}
+           {originalExcluded} original event{originalExcluded===1?' was':'s were'} excluded and {originalExcluded===1?'is':'are'} not covered by this draft.
+         </span>}
          {/* Parsing Success Contract: a partially parsed sample is never presented as a complete success. */}
          {(suite?.events??[]).some(event=>event.parseStatus==='PARTIAL')&&<span role="note" aria-label="Partially parsed sample events">
            {(suite?.events??[]).filter(event=>event.parseStatus==='PARTIAL').length} of {suite?.events.length??0} sample events are only partially parsed, not completely.{' '}

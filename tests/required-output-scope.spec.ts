@@ -65,6 +65,17 @@ test('readable RFC5424 subset keeps the original coverage and the recovery actio
   await expect(verdict).toContainText('Selected sample parsed: 1 / 1 events');
   await expect(verdict).toContainText('2 original events excluded.');
   await expect(verdict).not.toContainText('Parsing complete');
+  await page.getByLabel('Map Fields stage').getByRole('button',{name:'Create Parser',exact:true}).click();
+  await page.getByRole('button',{name:'Create Parser Files',exact:true}).click();
+  const files=page.getByLabel('Generated parser files');
+  await expect(files).toContainText('Parser files created successfully');
+  await expect(files).toContainText('These draft files were tested on 1 of 3 original events.');
+  await expect(files).toContainText('2 original events were excluded and are not covered by this draft.');
+  await expect(files).toContainText('Native runtime and Stellar target verification are separate');
   await banner.getByRole('button',{name:'Return to all 3 logs'}).click();
   await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue([line(1,1),line(2,2),line(12,3)].join('\n'));
+  await page.getByRole('navigation',{name:'Auto Parser steps'}).getByRole('button',{name:/Create Parser/}).click();
+  await expect(page.getByLabel('Add Logs stage')).toBeVisible();
+  await expect(files).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Create Parser Files',exact:true})).toHaveCount(0);
 });
