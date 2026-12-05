@@ -78,6 +78,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/kubernetes-audit-actor.spec.ts",
+      "title": "Kubernetes audit never uses an impersonated username as the authenticated actor",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/windows-event-format.spec.ts",
       "title": "Windows Event XML stays unverified; independently supplied JSON maps only the structured address",
       "disposition": "REQUIRED"
