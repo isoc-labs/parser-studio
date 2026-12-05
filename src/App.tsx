@@ -61,7 +61,7 @@ export default function App(){
     setNamedLogTypes(null);
   };
   const [versionsOpen,setVersionsOpen]=useState(false);
-  const [restoredEpoch,setRestoredEpoch]=useState(0);
+  const [workspaceEpoch,setWorkspaceEpoch]=useState(0);
   const [datasetName,setDatasetName]=useState('No sample selected');
   const workingCopy=useMemo(()=>({datasetName,source:sample,draft,
     ...(namedLogTypes?{logTypes:namedLogTypes}:{}),
@@ -74,7 +74,7 @@ export default function App(){
     setNamedLogTypes(version.logTypes?structuredClone(version.logTypes):null);
     setDraft(structuredClone(version.draft));
     setDatasetName(version.datasetName);setWorkspace('auto');
-    setRestoredEpoch(old=>old+1);
+    setWorkspaceEpoch(old=>old+1);
   };
   const namedFileMarkers=useMemo(()=>namedFileMarkerLines(namedLogTypes,sample),[namedLogTypes,sample]);
   const live=useLivePreview(sample,draft,namedFileMarkers);
@@ -83,6 +83,8 @@ export default function App(){
     setDraft(createDraft());setSample('');setNamedLogTypes(null);
     setDatasetName('No sample selected');
     setWorkspace('auto');
+    // A confirmed new parser must also discard the guided workflow's local state.
+    setWorkspaceEpoch(old=>old+1);
   };
   const preview=(candidate:ParserDraft,source?:string)=>
     runInWorker(source??sample,candidate,source===undefined||source===sample?namedFileMarkers:[]);
@@ -149,7 +151,7 @@ export default function App(){
       {live.error&&<p role="alert" className="auto-parser-warning">
         Local preview: {live.error}. Check the sample before generating a parser.
       </p>}
-      {workspace==='auto'?<AutoParser key={restoredEpoch}
+      {workspace==='auto'?<AutoParser key={workspaceEpoch}
         draft={draft} setDraft={setDraft} sample={sample} setSample={usePlainSample}
         namedLogTypes={namedLogTypes} onEnableNamedLogTypes={enableNamedLogTypes}
         onChangeNamedLogTypes={updateNamedLogTypes} onExitNamedLogTypes={exitNamedLogTypes}
@@ -158,7 +160,7 @@ export default function App(){
         runPreview={preview}
         onChatGPT={()=>setWorkspace('chatgpt')}
         advanced={false}
-      />:<ChatGPTAssist key={restoredEpoch}
+      />:<ChatGPTAssist key={workspaceEpoch}
         draft={draft} setDraft={setDraft} sample={sample}
         namedLogTypes={namedLogTypes} onEnableNamedLogTypes={enableNamedLogTypes}
         onChangeNamedLogTypes={updateNamedLogTypes} onExitNamedLogTypes={exitNamedLogTypes}

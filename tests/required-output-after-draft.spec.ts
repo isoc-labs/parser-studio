@@ -148,3 +148,47 @@ test('required field limit keeps existing checks and accepts a replacement only 
   await expect(add).toBeDisabled();
   await expect(verdict.getByRole('button',{name:/^Remove required /})).toHaveCount(5);
 });
+
+test('new parser starts without the previous parser required fields',async({page})=>{
+  test.setTimeout(85000);
+  const logs=(tag:string)=>[
+    {srcip:'192.0.2.31',dstip:'198.51.100.31',action:'allow',message:tag},
+    {srcip:'192.0.2.32',action:'deny',message:'목적지 없음'},
+  ].map(row=>JSON.stringify(row)).join('\n');
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  const analyze=async(raw:string)=>{
+    await page.getByLabel('Auto Parser raw logs').fill(raw);
+    await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+    const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+    await expect(review).toBeEnabled();
+    await review.click();
+    await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+    await expect(verdict).toContainText('Parsing complete: 2 / 2 events');
+  };
+
+  await analyze(logs('첫 파서'));
+  await verdict.getByText('Choose required fields',{exact:true}).click();
+  await verdict.getByLabel('Required Stellar field').fill('dstip');
+  await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+  await expect(verdict).toContainText('dstip · 1 / 2 events');
+  await expect(next).toBeDisabled();
+
+  const newParser=page.getByRole('button',{name:'New Parser',exact:true});
+  page.once('dialog',dialog=>dialog.dismiss());
+  await newParser.click();
+  await expect(verdict).toContainText('dstip · 1 / 2 events');
+  await expect(next).toBeDisabled();
+
+  page.once('dialog',dialog=>dialog.accept());
+  await newParser.click();
+  await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue('');
+  await enterSyntheticParserIdentity(page);
+  await analyze(logs('두 번째 파서'));
+  await expect(verdict).toContainText('No required fields selected');
+  await expect(verdict).not.toContainText('dstip · 1 / 2 events');
+  await expect(next).toBeEnabled();
+});

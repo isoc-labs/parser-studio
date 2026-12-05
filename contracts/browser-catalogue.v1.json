@@ -384,6 +384,11 @@
     },
     {
       "file": "tests/required-output-after-draft.spec.ts",
+      "title": "new parser starts without the previous parser required fields",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
       "title": "re-adding a required field does not reopen a dismissed missing-event example",
       "disposition": "REQUIRED"
     },
