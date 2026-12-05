@@ -3187,6 +3187,11 @@
     },
     {
       "file": "tests/utf8-upload-limit.spec.ts",
+      "title": "a slower earlier upload cannot replace the latest chosen log file",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/utf8-upload-limit.spec.ts",
       "title": "64 KiB UTF-8 upload preserves exact bytes and rejects one-byte overflow",
       "disposition": "REQUIRED"
     },

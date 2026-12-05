@@ -136,6 +136,8 @@ export default function AutoParser({
  onChangeNamedLogTypes,onExitNamedLogTypes,
 }:Props){
  const sourceLogRef=useRef<HTMLTextAreaElement|null>(null);
+ const uploadRevision=useRef(0);
+ useEffect(()=>()=>{uploadRevision.current++;},[]);
  const [zeekOrigin,setZeekOrigin]=useState<{source:string;draft:ParserDraft;datasetName:string;dataRows:string}|null>(null);
  const zeekSuggestion=useMemo(()=>inspectZeekReview(sample),[sample]);
  const [outputGoals,setOutputGoals]=useState<OutputGoals>({});
@@ -651,13 +653,18 @@ export default function AutoParser({
  }
  async function upload(file:File|undefined){
    if(!file)return;
+   const revision=++uploadRevision.current;
    if(file.size>MAX_LOCAL_TEXT){setMessage('The selected file exceeds 64 KiB. Reduce the file first.');return;}
    try{
+     const bytes=await file.arrayBuffer();
+     if(revision!==uploadRevision.current)return;
      // Keep the original BOM so analysis can account for its UTF-8 bytes.
-     const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
+     const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(bytes);
      parserSetOriginRef.current=null;setParserSetOrigin(null);setSample(value);setDatasetName(file.name);setSelected(0);setStep(0);
      setMessage('');
-   }catch{setMessage('Only bounded, valid UTF-8 text files can be opened locally.');}
+   }catch{
+     if(revision===uploadRevision.current)setMessage('Only bounded, valid UTF-8 text files can be opened locally.');
+   }
  }
  async function previewMultiPass(){
   if(!sample.trim()||multiPassBusy)return;

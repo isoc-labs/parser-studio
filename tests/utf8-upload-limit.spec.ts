@@ -57,3 +57,51 @@ test(title,async({page})=>{
   expect(result.events.at(-1)?.preview.fields.message).toBe(JSON.parse(last).message);
 });
 
+
+test('a slower earlier upload cannot replace the latest chosen log file',async({page})=>{
+  test.setTimeout(65000);
+  const original='{"srcip":"192.0.2.10","action":"deny","message":"이전 파일"}\n';
+  const latest='{"srcip":"198.51.100.20","action":"allow","message":"최신 파일"}\r\n';
+  type UploadState=Window&{releaseSlowUpload?:()=>void;slowBytesReturned?:boolean};
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  await page.evaluate(()=>{
+    const read=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=async function(){
+      if(this.name!=='slow.json')return read.call(this);
+      const state=window as Window&{releaseSlowUpload?:()=>void;slowBytesReturned?:boolean};
+      await new Promise<void>(resolve=>{state.releaseSlowUpload=resolve;});
+      const bytes=await read.call(this);
+      // Let the app's awaiting upload handler run before signalling completion to Playwright.
+      setTimeout(()=>{state.slowBytesReturned=true;},0);
+      return bytes;
+    };
+  });
+  const input=page.getByLabel('Auto Parser file upload');
+  const textarea=page.getByLabel('Auto Parser raw logs');
+  const requests:string[]=[];
+  page.on('request',request=>{
+    if(request.method()==='POST'&&request.url().includes('/api/v1/multipass/preview'))
+      requests.push(request.postDataJSON().raw);
+  });
+  await input.setInputFiles({name:'slow.json',mimeType:'application/json',buffer:Buffer.from(original)});
+  await page.waitForFunction(()=>typeof (window as UploadState).releaseSlowUpload==='function');
+  await input.setInputFiles({name:'latest.json',mimeType:'application/json',buffer:Buffer.from(latest)});
+  const label=page.getByText('latest.json · Maximum 64 KiB / 500 events');
+  await expect(label).toBeVisible();
+  await expect(textarea).toHaveValue(latest.replace('\r\n','\n'));
+  await page.evaluate(()=>(window as UploadState).releaseSlowUpload?.());
+  await page.waitForFunction(()=>(window as UploadState).slowBytesReturned===true);
+  await expect(label).toBeVisible();
+  await expect(textarea).toHaveValue(latest.replace('\r\n','\n'));
+  expect(requests).toEqual([]);
+
+  const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const response=await pending;
+  expect(requests).toEqual([latest]);
+  expect(await response.json()).toMatchObject({
+    sourceSha256:createHash('sha256').update(latest).digest('hex'),
+    sourceBytes:Buffer.byteLength(latest),eventCount:1,
+  });
+});
