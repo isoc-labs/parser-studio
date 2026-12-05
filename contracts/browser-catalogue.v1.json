@@ -313,6 +313,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/cef-empty-destination.spec.ts",
+      "title": "CEF blank destination and omitted destination stay distinct in evidence but fail the same required output",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-leef.spec.ts",
       "title": "wrapped multilingual LEEF keeps source spans and identifies a missing output",
       "disposition": "REQUIRED"
