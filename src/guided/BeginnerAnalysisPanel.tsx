@@ -23,6 +23,7 @@ interface Props {
   suite?:SuiteResult;
   onApplyCandidate?:(draft:ParserDraft)=>void;
   compilerBlockedReason?:string;
+  mixedNamedFileMarker?:boolean;
   resolvedByReviewedCandidate?:boolean;
   metadataLineCount?:number;
   parserRuleReviewRequired?:boolean;
@@ -325,7 +326,7 @@ function sourceSegments(raw:string,preview:MultiPassSourcePreview){
 }
 
 export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draft,suite,onApplyCandidate,
-  resolvedByReviewedCandidate=false,metadataLineCount=0,compilerBlockedReason,parserRuleReviewRequired=false,parserRuleReviewEventIndexes,
+  resolvedByReviewedCandidate=false,metadataLineCount=0,compilerBlockedReason,mixedNamedFileMarker=false,parserRuleReviewRequired=false,parserRuleReviewEventIndexes,
   csvReviewRequired=false,csvConsistentShapeAvailable=true,neutralCsvColumnCount,onUseNeutralCsvColumns,protectedSourceValuesByEvent,
   protectedResidualTextByEvent,protectedResidualRegionsByEvent,readableEventsOffered=false}:Props){
   const [selected,setSelected]=useState(0);
@@ -403,15 +404,17 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     }catch{setCopyStatus('Copy was blocked by the browser. Select the prompt text and copy it manually.');}
   };
   return <section className="beginner-analysis" aria-label="Beginner analysis summary">
-    <div className={"beginner-analysis-head "+(problems.length||csvReviewPending||compilerBlockedReason?'needs-attention':'complete')}>
-      {problems.length||csvReviewPending||compilerBlockedReason?<TriangleAlert size={22}/>:<CheckCircle2 size={22}/>}
+    <div className={"beginner-analysis-head "+(problems.length||csvReviewPending||compilerBlockedReason||mixedNamedFileMarker?'needs-attention':'complete')}>
+      {problems.length||csvReviewPending||compilerBlockedReason||mixedNamedFileMarker?<TriangleAlert size={22}/>:<CheckCircle2 size={22}/>}
       <div>
         <strong>{compilerBlockedReason
           ?`Source values found in ${sourceParsed} of ${events.length} events — downloadable parser not ready`
           :csvReviewPending||parserRuleReviewRequired
           ?`Values found in ${sourceParsed} of ${events.length} log event${events.length===1?'':'s'}`
           :`${parsed} of ${events.length} log event${events.length===1?'':'s'} structurally parsed`}</strong>
-        <p>{compilerBlockedReason
+        <p>{mixedNamedFileMarker
+          ?'No combined parser files for these original logs. One file begins with a UTF-8 marker that the mixed parser cannot use to identify the log type. Analyze each log type separately using its original file or text.'
+          :compilerBlockedReason
           ?'Original values were extracted, but a verified downloadable parser cannot be prepared for this shape yet. See the recovery instructions below; no source was dropped.'
           :resolvedByReviewedCandidate
           ?'Parser Studio built a parser rule that passes the current sample. Continue to review field meanings and create the parser draft.'

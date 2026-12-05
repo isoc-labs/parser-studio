@@ -33,6 +33,10 @@ test('named later upload preserves framing without removing literal markers',asy
   const [first,secondBody]=await Promise.all(responses);
   expect(first?.events[0]?.preview.fields.message).toBe('문'+bom+'자');
   expect(secondBody?.separators).toContainEqual({startByte:0,endByte:3,kind:'UTF8_BOM'});
+  const firstResult=page.getByLabel('Beginner analysis summary');
+  await expect(firstResult).toContainText('2 of 2 log events structurally parsed');
+  await expect(firstResult).toContainText('No combined parser files for these original logs');
+  await expect(firstResult).toContainText('Analyze each log type separately using its original file');
   // The native mixed dispatcher has an exact-prefix rule. The data are
   // readable, but this fixture must not silently be elevated to DRAFT.
   const review=page.getByRole('button',{name:'Review Fields',exact:true});
@@ -57,6 +61,7 @@ test('named later JSON upload keeps the original marker and creates a draft',asy
   await expect(page.getByLabel('Log type sample 2')).toHaveValue(other);
   await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
   await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('Traffic: 1 event · 1 parsed');
+  await expect(page.getByLabel('Beginner analysis summary')).not.toContainText('No combined parser files for these original logs');
   const review=page.getByRole('button',{name:'Review Fields',exact:true});
   await expect(review).toBeEnabled();
   await review.click();

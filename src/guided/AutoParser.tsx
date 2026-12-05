@@ -408,6 +408,10 @@ export default function AutoParser({
  const chosen=records[selected]??records[0];
  const multiPassSourceComplete=multiPass?.raw===sample&&multiPass.events.length>0&&
    multiPass.events.every(event=>event.preview.status==='SOURCE_PARSED');
+ // File-start framing can be read per named input. The downloadable
+ // mixed parser dispatches on each original record's exact prefix.
+ const mixedNamedFileMarker=Boolean(draft.format==='auto'&&multiPassSourceComplete&&
+   report.families.length>1&&namedFileMarkerLines(namedLogTypes,sample).length);
  const parserRuleReviewEventIndexes=report.events.map((event,index)=>
    event.status!=='RECOGNIZED'?index:-1).filter(index=>index>=0);
  const parserRuleReviewRequired=Boolean(multiPassSourceComplete&&draft.format==='auto'&&parserRuleReviewEventIndexes.length>0);
@@ -870,6 +874,7 @@ export default function AutoParser({
          resolvedByReviewedCandidate={reviewedCandidateComplete||neutralCsvComplete}
          metadataLineCount={currentMultiPassReview.metadataLines??0}
          compilerBlockedReason={currentReviewBlock?.reason}
+         mixedNamedFileMarker={mixedNamedFileMarker}
          parserRuleReviewRequired={parserRuleReviewRequired}
          parserRuleReviewEventIndexes={parserRuleReviewEventIndexes}
          readableEventsOffered={Boolean(readable&&!beginnerResolved)}
