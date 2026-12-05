@@ -98,6 +98,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/journal-pid-output.spec.ts",
+      "title": "journal JSON requires an exact scalar process ID without alternate PID fallback",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/load-balancer-port-output.spec.ts",
       "title": "upstream port review distinguishes numeric output from explicit null and empty string",
       "disposition": "REQUIRED"
