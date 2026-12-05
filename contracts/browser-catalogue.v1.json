@@ -148,6 +148,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/syslog-structured-data-scope.spec.ts",
+      "title": "RFC5424 escaped notes and reordered structured data keep duplicate parameter names separate",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/header-body-collision.spec.ts",
       "title": "RFC5424 matches a required JSON body address without borrowing the identically named header field",
       "disposition": "REQUIRED"
