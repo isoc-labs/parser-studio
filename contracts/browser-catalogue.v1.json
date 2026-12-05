@@ -118,6 +118,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/json-array-root-output.spec.ts",
+      "title": "root JSON array is one preserved source, not two normalized events",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/cloud-batch-envelope.spec.ts",
       "title": "cloud audit batch strings are preserved without becoming normalized member events",
       "disposition": "REQUIRED"
