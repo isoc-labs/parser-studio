@@ -44,7 +44,7 @@ export function hasMissingDraftOutput(suite:SuiteResult|undefined,goals:OutputGo
 
 export default function RequiredOutputReview({suite,fields,onChange,pending=false,standardCount,
   selectEvent,excludedOriginalEvents=0,selectedEventType=false,sourceLines,label='Sample output check'}:{
-    suite?:SuiteResult;fields:readonly string[];onChange:(fields:readonly string[])=>void;
+    suite?:SuiteResult;fields:readonly string[];onChange?:(fields:readonly string[])=>void;
     pending?:boolean;standardCount?:number;selectEvent?:(index:number)=>void;label?:string;
     excludedOriginalEvents?:number;selectedEventType?:boolean;sourceLines?:readonly (number|undefined)[];
   }){
@@ -60,13 +60,13 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     ?events[example.index]:undefined;
   const sourceLine=example&&(sourceLines?sourceLines[example.index]:focused?.line);
   function add(){
-    if(!entry?.mappable||fields.includes(entry.name)||fields.length>=8)return;
+    if(!onChange||!entry?.mappable||fields.includes(entry.name)||fields.length>=8)return;
     onChange([...fields,entry.name]);
     setInput('');
   }
   function remove(field:string){
     if(example?.field===field)setExample(null);
-    onChange(fields.filter(item=>item!==field));
+    onChange?.(fields.filter(item=>item!==field));
   }
   return <section className="normalization-runtime-note required-output-check" aria-label={label}>
     <strong>{label}</strong>
@@ -91,14 +91,14 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
       <p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>
       <details><summary>Compare original and output</summary><pre>{focused.raw}</pre><pre>{JSON.stringify(focused.normalized,null,2)}</pre></details>
     </section>}
-    <details>
+    {onChange&&<details>
       <summary>Choose required fields</summary>
       <p>Optional. Check up to eight Stellar fields that must appear in every event in this sample or selected event type.</p>
       <label>Required Stellar field <input list={suggestions} value={input} onChange={event=>setInput(event.target.value)}/></label>
       <datalist id={suggestions}>{choices.map(option=><option key={option.name} value={option.name}/>)}</datalist>
       <button type="button" disabled={!entry?.mappable||fields.includes(entry.name)||fields.length>=8} onClick={add}>Add required field</button>
       {fields.map(field=><button type="button" key={field} onClick={()=>remove(field)}>Remove required {field}</button>)}
-    </details>
+    </details>}
   </section>;
 }
 

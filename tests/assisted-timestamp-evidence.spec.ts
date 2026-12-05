@@ -57,7 +57,19 @@ test('Assisted timestamp output reports a zone-less holdout separately and never
    await expect(result).toContainText('Original logs still pass: YES');
    await expect(result).toContainText('Overall test: FAILED');
    if(attempt===1)await requireTime(page);
-   await expect(page.getByLabel('Additional sample output check')).toContainText('timestamp · 1 / 2 events');
+   const additionally=page.getByLabel('Additional sample output check');
+   await expect(additionally).toContainText('timestamp · 1 / 2 events');
+   if(attempt===1){
+     const reviewMissing=additionally.getByRole('button',{name:'Review timestamp in event 2',exact:true});
+     await expect(reviewMissing).toBeVisible();
+     await reviewMissing.click();
+     const evidence=additionally.getByLabel('Missing output example');
+     await evidence.getByText('Compare original and output',{exact:true}).click();
+     await expect(evidence.locator('pre').first()).toHaveText(incompatible.split('\n')[1]!);
+     await expect(evidence.locator('pre').last()).not.toContainText('"timestamp"');
+     await expect(additionally.getByText('Choose required fields',{exact:true})).toHaveCount(0);
+     await expect(page.getByLabel('Original sample output check').getByLabel('Missing output example')).toHaveCount(0);
+   }
    await expect(apply).toBeDisabled();
    await expect(page.getByLabel('Approve tested ChatGPT fix')).toHaveCount(0);
    await expect(page.getByRole('link',{name:'Contact Stellar Cyber Support'})).toHaveCount(0);

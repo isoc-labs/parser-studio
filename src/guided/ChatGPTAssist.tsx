@@ -9,7 +9,7 @@ import {createPrivacySafeAIPrompt,describeEnrichmentDenial,importRecoveryAIRecip
   proposeV01EnrichmentFromAI,proposeV01FieldMappingFromAI,proposeV01MappingCorrectionFromAI,
   proposeV01RecoveryParserFromAI,type AIImportResult} from './aiRecipeExchange';
 import {assistedComparisonNextAction,compareCandidate,compareMappingCorrectionCandidate,describeScopedTypeChange,normalizedMappingOutputPath,typeChangeWording,type CandidateComparison} from './autoParserRegression';
-import RequiredOutputReview,{checkRequiredOutput,hasMissingOutput} from './RequiredOutputReview';
+import RequiredOutputReview,{hasMissingOutput} from './RequiredOutputReview';
 import {explainRejectedChatGPTFix,originalLogsStillPass} from './chatGptFailureExplanation';
 import {analyzeLogEnvelopes,assessEnvelopeCompilation} from './autoParserEnvelope';
 import {prepareAutoParserDraft} from './autoParserDraft';
@@ -641,10 +641,9 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
           </div>}
           {(comparison||baselineUnchanged)&&<RequiredOutputReview label="Original sample output check" suite={checkedOutput}
              fields={requiredFields} pending={busy||pending} onChange={fields=>{invalidateOperation();setRequiredFields(fields);setCandidateApproval(false);setGenerated(null);}}/>}
-           {comparison?.extraSuite&&requiredFields.length>0&&<section aria-label="Additional sample output check">
-             <strong>Additional sample output check</strong>
-             {checkRequiredOutput(comparison.extraSuite.events,requiredFields).map(row=><div key={row.field}>{row.field} · {row.present} / {row.total} events</div>)}
-           </section>}
+           {comparison?.extraSuite&&requiredFields.length>0&&<RequiredOutputReview
+             label="Additional sample output check" suite={comparison.extraSuite}
+             fields={requiredFields} pending={busy||pending}/>}
            {comparison?.value.holdoutStatus==='TESTED'&&namedLogTypes&&<p>Additional samples were checked as a set. Log types not represented in those examples remain unverified.</p>}
            {!baselineUnchanged&&comparison?.qualified&&<label className="auto-parser-persist-label">
             <input type="checkbox" aria-label={comparison.evidence==='SAMPLE_ONLY'
