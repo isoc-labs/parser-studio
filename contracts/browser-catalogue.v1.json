@@ -374,6 +374,11 @@
     },
     {
       "file": "tests/required-output-after-draft.spec.ts",
+      "title": "re-adding a required field does not reopen a dismissed missing-event example",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
       "title": "adding a missing required field blocks access to a previously generated draft",
       "disposition": "REQUIRED"
     },

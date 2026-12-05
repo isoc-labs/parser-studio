@@ -55,3 +55,48 @@ test('adding a missing required field blocks access to a previously generated dr
   await expect(files).toContainText('Native runtime and Stellar target verification are separate');
   expect(attempts).toEqual([raw]);
 });
+
+test('re-adding a required field does not reopen a dismissed missing-event example',async({page})=>{
+  test.setTimeout(65000);
+  const raw=[
+    {srcip:'192.0.2.31',dstip:'198.51.100.31',action:'allow'},
+    {srcip:'192.0.2.32',action:'deny',message:'목적지 없음'},
+  ].map(row=>JSON.stringify(row)).join('\n');
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  await page.getByLabel('Auto Parser raw logs').fill(raw);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+  await expect(review).toBeEnabled();
+  await review.click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  await verdict.getByText('Choose required fields',{exact:true}).click();
+  const addField=async(field:string)=>{
+    await verdict.getByLabel('Required Stellar field').fill(field);
+    await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+  };
+  await addField('dstip');
+  await addField('srcip');
+  await expect(verdict).toContainText('srcip · 2 / 2 events');
+  const show=verdict.getByRole('button',{name:'Review dstip in event 2',exact:true});
+  const example=verdict.getByLabel('Missing output example');
+  await show.click();
+  await expect(example).toContainText('dstip · event 2');
+  await verdict.getByRole('button',{name:'Remove required srcip',exact:true}).click();
+  await expect(example).toBeVisible();
+  await verdict.getByRole('button',{name:'Remove required dstip',exact:true}).click();
+  await expect(example).toHaveCount(0);
+  await expect(next).toBeEnabled();
+
+  await addField('dstip');
+  await expect(verdict).toContainText('dstip · 1 / 2 events');
+  await expect(next).toBeDisabled();
+  await expect(example).toHaveCount(0);
+  await show.click();
+  await example.getByText('Compare original and output',{exact:true}).click();
+  await expect(example.locator('pre').first()).toHaveText(raw.split('\n')[1]!);
+  await expect(example.locator('pre').last()).not.toContainText('"dstip"');
+});

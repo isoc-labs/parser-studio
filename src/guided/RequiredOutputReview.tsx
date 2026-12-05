@@ -64,6 +64,10 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     onChange([...fields,entry.name]);
     setInput('');
   }
+  function remove(field:string){
+    if(example?.field===field)setExample(null);
+    onChange(fields.filter(item=>item!==field));
+  }
   return <section className="normalization-runtime-note required-output-check" aria-label={label}>
     <strong>{label}</strong>
     <div role="status">
@@ -93,7 +97,7 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
       <label>Required Stellar field <input list={suggestions} value={input} onChange={event=>setInput(event.target.value)}/></label>
       <datalist id={suggestions}>{choices.map(option=><option key={option.name} value={option.name}/>)}</datalist>
       <button type="button" disabled={!entry?.mappable||fields.includes(entry.name)||fields.length>=8} onClick={add}>Add required field</button>
-      {fields.map(field=><button type="button" key={field} onClick={()=>onChange(fields.filter(item=>item!==field))}>Remove required {field}</button>)}
+      {fields.map(field=><button type="button" key={field} onClick={()=>remove(field)}>Remove required {field}</button>)}
     </details>
   </section>;
 }
