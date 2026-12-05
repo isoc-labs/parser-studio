@@ -102,6 +102,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
   const known:Record<string,string>={
     [JSON_CHARACTER_REVIEW]:'This JSON contains an incomplete Unicode escape. The original text was kept without substituting a character.',
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
+    FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
@@ -184,6 +185,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'source',
     label:'Check the JSON field names and export again',
     text:'Check the original exporter for repeated or unsupported field names, then analyze a fresh export. Do not choose between repeated values in a parsing rule.',
+  };
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_CRI_UNTERMINATED_PARTIAL'))return {
+    kind:'source',
+    label:'Export a complete CRI sample',
+    text:'Include the final F record for the same container stream, then upload the fresh export and select Analyze Logs. A parsing rule cannot restore missing log text.',
   };
   if(needsFreshTransportSample(preview))return {
     kind:'source',

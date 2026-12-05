@@ -83,5 +83,13 @@ for(const entry of cases){
   // advanced ledger. Event boundaries and every byte are asserted above.
   await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
   await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue(entry.source);
+  if(entry.syntax==='UNSUPPORTED_SOURCE_CONTAINER'){
+    expect(frames[0]?.preview.issues).toContain('FRAMING_CRI_UNTERMINATED_PARTIAL');
+    const inspector=page.getByLabel('Parse problem inspector');
+    await expect(inspector).toContainText('Export a complete CRI sample');
+    await expect(inspector).toContainText('final F record');
+    await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+    await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+  }
  });
 }
