@@ -374,6 +374,11 @@
     },
     {
       "file": "tests/required-output-after-draft.spec.ts",
+      "title": "required field limit keeps existing checks and accepts a replacement only after removal",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
       "title": "re-adding a required field does not reopen a dismissed missing-event example",
       "disposition": "REQUIRED"
     },

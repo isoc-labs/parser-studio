@@ -100,3 +100,51 @@ test('re-adding a required field does not reopen a dismissed missing-event examp
   await expect(example.locator('pre').first()).toHaveText(raw.split('\n')[1]!);
   await expect(example.locator('pre').last()).not.toContainText('"dstip"');
 });
+
+test('required field limit keeps existing checks and accepts a replacement only after removal',async({page})=>{
+  test.setTimeout(65000);
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const source=Array.from({length:2},(_,index)=>JSON.stringify({
+    srcip:'192.0.2.'+(11+index),dstip:'198.51.100.12',action:'allow',srcport:51000+index,dstport:443,
+  })).join('\n');
+  await page.getByLabel('Auto Parser raw logs').fill(source);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+  await expect(review).toBeEnabled();
+  await review.click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  await expect(verdict).toContainText('Parsing complete: 2 / 2 events');
+  await verdict.getByText('Choose required fields',{exact:true}).click();
+  const input=verdict.getByLabel('Required Stellar field');
+  const add=verdict.getByRole('button',{name:'Add required field',exact:true});
+  const fields=['srcip','dstip','srcport','dstport','action','hostname','username','process_id'];
+  for(const field of fields){
+    await input.fill(field);
+    await expect(add).toBeEnabled();
+    await add.click();
+  }
+  await expect(verdict.getByRole('button',{name:/^Remove required /})).toHaveCount(8);
+  await expect(verdict).toContainText('srcip · 2 / 2 events');
+  await expect(verdict).toContainText('process_id · 0 / 2 events');
+  await expect(next).toBeDisabled();
+  await input.fill('event_name');
+  await expect(add).toBeDisabled();
+  await expect(verdict.getByRole('button',{name:'Remove required event_name'})).toHaveCount(0);
+  await verdict.getByRole('button',{name:'Remove required process_id'}).click();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(verdict.getByRole('button',{name:/^Remove required /})).toHaveCount(8);
+  await expect(verdict).toContainText('event_name · 0 / 2 events');
+  for(const field of ['event_name','hostname','username'])
+    await verdict.getByRole('button',{name:'Remove required '+field}).click();
+  await expect(next).toBeEnabled();
+  await input.fill('srcip');
+  await expect(add).toBeDisabled();
+  await input.fill('not_a_stellar_field');
+  await expect(add).toBeDisabled();
+  await expect(verdict.getByRole('button',{name:/^Remove required /})).toHaveCount(5);
+});
