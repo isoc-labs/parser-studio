@@ -733,6 +733,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/combined-access-recovery.spec.ts",
+      "title": "partially parsed combined access logs keep both originals and offer a local repair prompt",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/chatgpt-adaptive-single-sample-20261024.spec.ts",
       "title": "one security log → rejected first ChatGPT JSON → adaptive retry → source-only DRAFT native pair",
       "disposition": "REQUIRED"
