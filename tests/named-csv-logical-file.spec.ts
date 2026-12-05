@@ -75,3 +75,22 @@ test('a quoted CSV record spanning pasted and uploaded named samples cannot qual
  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
+
+test('CSV column labels inside a quoted note never become a header or separate event',async({page})=>{
+ const pasted='192.0.2.61,deny,"독립 행"';
+ const filed='192.0.2.72,allow,"검토 시작\r\nsrc_ip,dst_ip,action\r\n끝 ""확인"""';
+ const next='192.0.2.73,deny,"다음 기록"';
+ const {batch,bytes,boundary}=await analyze(page,pasted,filed+'\r\n'+next+'\r\n');
+ expect(batch.events).toHaveLength(3);
+ const [first,quoted,last]=batch.events;
+ expect(first!.preview.fields).toEqual({column_0:'192.0.2.61',column_1:'deny',column_2:'독립 행'});
+ expect(quoted!.startByte).toBe(boundary);
+ expect(bytes.subarray(quoted!.startByte,quoted!.endByte).toString('utf8')).toBe(filed);
+ expect(quoted!.preview).toMatchObject({status:'RAW_ONLY',fields:{},issues:['FRAMING_MULTILINE_CSV_REVIEW']});
+ expect(last!.preview.fields).toEqual({column_0:'192.0.2.73',column_1:'deny',column_2:'다음 기록'});
+ expect(bytes.subarray(last!.startByte,last!.endByte).toString('utf8')).toBe(next);
+ await expect(page.getByLabel('Log type entry 2').getByRole('status')).toContainText('2 events · 0 parsed · 1 partial · 1 raw-only');
+ await expect(page.getByLabel('Beginner analysis summary').getByLabel('Multiline CSV recovery'))
+   .toContainText('not approved for native parser generation');
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

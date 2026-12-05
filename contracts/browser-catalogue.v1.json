@@ -254,6 +254,11 @@
     },
     {
       "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "CSV column labels inside a quoted note never become a header or separate event",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-csv-logical-file.spec.ts",
       "title": "named pasted and uploaded CSV keep quoted LF and CRLF records within their own group",
       "disposition": "REQUIRED"
     },
