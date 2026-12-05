@@ -1,0 +1,57 @@
+import {expect,test} from '@playwright/test';
+import {enterSyntheticParserIdentity} from './support/parserIdentity';
+
+test('adding a missing required field blocks access to a previously generated draft',async({page})=>{
+  test.setTimeout(85000);
+  const raw=[
+    {srcip:'192.0.2.31',dstip:'198.51.100.31',action:'allow',message:'검토'},
+    {srcip:'192.0.2.32',action:'allow',message:'목적지 없음'},
+  ].map(x=>JSON.stringify(x)).join('\n');
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const attempts:string[]=[];
+  page.on('request',req=>{
+    if(req.method()==='POST'&&req.url().includes('/api/v1/multipass/preview'))
+      attempts.push(req.postDataJSON().raw);
+  });
+  await page.getByLabel('Auto Parser raw logs').fill(raw);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+  await expect(review).toBeEnabled();
+  await review.click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  const files=page.getByLabel('Generated parser files');
+  const generate=page.getByRole('button',{name:'Create Parser Files',exact:true});
+  await expect(verdict).toContainText('Parsing complete: 2 / 2 events');
+  await next.click();
+  await generate.click();
+  await expect(files).toContainText('Parser files created successfully');
+  const stages=page.getByRole('navigation',{name:'Auto Parser steps'});
+  await stages.getByRole('button',{name:/Map Fields/}).click();
+  const field=verdict.getByLabel('Required Stellar field');
+  const add=verdict.getByRole('button',{name:'Add required field',exact:true});
+  await verdict.getByText('Choose required fields',{exact:true}).click();
+  await field.fill('dstip');
+  await add.click();
+  await expect(verdict).toContainText('dstip · 1 / 2 events');
+  await expect(next).toBeDisabled();
+  await stages.getByRole('button',{name:/Create Parser/}).click();
+  await expect(map).toBeVisible();
+  await expect(files).toHaveCount(0);
+  await expect(generate).toHaveCount(0);
+
+  await field.fill('srcip');
+  await add.click();
+  await expect(verdict).toContainText('srcip · 2 / 2 events');
+  await expect(next).toBeDisabled();
+  await verdict.getByRole('button',{name:'Remove required dstip',exact:true}).click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await generate.click();
+  await expect(files).toContainText('Parser files created successfully');
+  await expect(files).toContainText('Native runtime and Stellar target verification are separate');
+  expect(attempts).toEqual([raw]);
+});

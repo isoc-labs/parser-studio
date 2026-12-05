@@ -368,6 +368,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-after-draft.spec.ts",
+      "title": "adding a missing required field blocks access to a previously generated draft",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-replace.spec.ts",
       "title": "late analysis from older uploaded sample cannot replace the current verdict",
       "disposition": "REQUIRED"
