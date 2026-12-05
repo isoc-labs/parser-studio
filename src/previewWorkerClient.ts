@@ -34,8 +34,8 @@ function runWorker<T>(raw:string,message:object,pick:(reply:WorkerReply)=>T|unde
 /** One isolated browser worker for both parser creation paths.
  * No backend calls, LLM egress or sensor delivery occur during live preview.
  */
-export function runInWorker(raw:string,draft:ParserDraft):Promise<SuiteResult>{
-  return runWorker(raw,{raw,draft},reply=>reply.suite);
+export function runInWorker(raw:string,draft:ParserDraft,namedFileMarkers:readonly number[]=[]):Promise<SuiteResult>{
+  return runWorker(raw,{raw,draft,namedFileMarkers},reply=>reply.suite);
 }
 
 /** Byte-level accounting of previously unparsed source regions for a candidate (src/guided/residualProvenance.ts),

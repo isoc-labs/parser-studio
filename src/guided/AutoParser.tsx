@@ -1,3 +1,4 @@
+import {hasMissingDraftOutput,type OutputGoals} from './RequiredOutputReview';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Dispatch,SetStateAction} from 'react';
 import {ArrowLeft,ArrowRight,CheckCircle2,Download,FileText,
@@ -42,7 +43,7 @@ import SampleUnionReview from './SampleUnionReview';
 import ReviewedEventProfilesPanel from './ReviewedEventProfilesPanel';
 import NamedLogTypesPanel from './NamedLogTypesPanel';
 import NamedLogTypeReview from './NamedLogTypeReview';
-import {analyzeNamedLogs,validateNamedLogs,type NamedLogType} from './namedLogTypes';
+import {analyzeNamedLogs,namedFileMarkerLines,previewNamedFileGroups,validateNamedLogs,type NamedLogType} from './namedLogTypes';
 import {originalContainerCompilerGate} from './sourceContainerCompilerGate';
 import DeclaredRelayProfilePanel from './DeclaredRelayProfilePanel';
 import BeginnerAnalysisPanel from './BeginnerAnalysisPanel';
@@ -137,6 +138,7 @@ export default function AutoParser({
  const sourceLogRef=useRef<HTMLTextAreaElement|null>(null);
  const [zeekOrigin,setZeekOrigin]=useState<{source:string;draft:ParserDraft;datasetName:string;dataRows:string}|null>(null);
  const zeekSuggestion=useMemo(()=>inspectZeekReview(sample),[sample]);
+ const [outputGoals,setOutputGoals]=useState<OutputGoals>({});
  const [step,setStep]=useState<0|1|2|3>(0);
  const [furthestStep,setFurthestStep]=useState<0|1|2|3>(0);
  const [navigationHint,setNavigationHint]=useState('');
@@ -375,6 +377,8 @@ export default function AutoParser({
    namedAnalysis.groups.every(group=>group.events>0&&!group.boundaryWarning));
  const originalContainerGate=useMemo(()=>originalContainerCompilerGate(
    sample,multiPass?.raw===sample?multiPass:null),[sample,multiPass]);
+ const outputTypeNames=draft.eventProfiles?.variants.map(variant=>variant.name)??[];
+ const requiredOutputMissing=hasMissingDraftOutput(suite,outputGoals,outputTypeNames);
  function navigateToStep(target:0|1|2|3){
    if(target===0){setNavigationHint('');setStep(0);return;}
    if(!currentReview){
@@ -385,12 +389,18 @@ export default function AutoParser({
      setNavigationHint('Review the Stellar field mappings first. Parser Studio moved you to Map Fields instead of skipping the required review.');
      setFurthestStep(old=>Math.max(old,2) as 0|1|2|3);setStep(2);return;
    }
+   if(target===3&&requiredOutputMissing){
+     setNavigationHint('Review missing required output fields before creating files.');
+     setStep(2);return;
+   }
    setNavigationHint('');
    setFurthestStep(old=>Math.max(old,target) as 0|1|2|3);
    setStep(target);
  }
- const currentPair=pair?.key===identity?pair.value:null;
- const currentEvidence=evidence?.key===identity?evidence:null;
+ const currentPair=!requiredOutputMissing&&pair?.key===identity?pair.value:null;
+ const originalSubset=parserSetOrigin?.excluded&&parserSetOrigin.groupSource===sample?parserSetOrigin:null;
+ const originalExcluded=originalSubset?originalSubset.sourceCount-originalSubset.groupCount:0;
+ const currentEvidence=!requiredOutputMissing&&evidence?.key===identity?evidence:null;
  const currentStructural=structural?.key===identity?structural.value:null;
  const parserSetCandidates=currentStructural?.status==='CANDIDATES'?
    currentStructural.groups.filter(group=>group.count>=3):[];
@@ -400,6 +410,10 @@ export default function AutoParser({
  const chosen=records[selected]??records[0];
  const multiPassSourceComplete=multiPass?.raw===sample&&multiPass.events.length>0&&
    multiPass.events.every(event=>event.preview.status==='SOURCE_PARSED');
+ // File-start framing can be read per named input. The downloadable
+ // mixed parser dispatches on each original record's exact prefix.
+ const mixedNamedFileMarker=Boolean(draft.format==='auto'&&multiPassSourceComplete&&
+   report.families.length>1&&namedFileMarkerLines(namedLogTypes,sample).length);
  const parserRuleReviewEventIndexes=report.events.map((event,index)=>
    event.status!=='RECOGNIZED'?index:-1).filter(index=>index>=0);
  const parserRuleReviewRequired=Boolean(multiPassSourceComplete&&draft.format==='auto'&&parserRuleReviewEventIndexes.length>0);
@@ -505,12 +519,16 @@ export default function AutoParser({
    }finally{if(token===epoch.current)setBusy(false);}
  }
  async function generate(){
-   if(!canGenerate||!confirmed()||!suite)return;
+   if(requiredOutputMissing||!canGenerate||!confirmed()||!suite)return;
    const token=++epoch.current, expected=identity;
    setBusy(true);setMessage('');setPair(null);
    try{
      const local=await runPreview(draft,sample);
      if(token!==epoch.current||currentRef.current!==expected)return;
+     if(hasMissingDraftOutput(local,outputGoals,outputTypeNames)){
+       setNavigationHint('Review missing required output fields before creating files.');
+       setStep(2);return;
+     }
      if(local.engine!=='browser-preview'||local.nativeFluentdVerified!==false||
        local.stellarExportVerified!==false||
        local.counts.total!==report.sourceCount||local.counts.total===0||
@@ -635,21 +653,23 @@ export default function AutoParser({
    if(!file)return;
    if(file.size>MAX_LOCAL_TEXT){setMessage('The selected file exceeds 64 KiB. Reduce the file first.');return;}
    try{
-     const value=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+     // Keep the original BOM so analysis can account for its UTF-8 bytes.
+     const value=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
      parserSetOriginRef.current=null;setParserSetOrigin(null);setSample(value);setDatasetName(file.name);setSelected(0);setStep(0);
+     setMessage('');
    }catch{setMessage('Only bounded, valid UTF-8 text files can be opened locally.');}
  }
  async function previewMultiPass(){
   if(!sample.trim()||multiPassBusy)return;
-  if(namedLogValidation&&!namedLogValidation.ok){
-    setMultiPassNotice('Every log type needs a unique name and at least one sample before analysis.');
-    return;
-  }
   // The server refuses more than 64 KiB; do not start a run that cannot succeed
   // and do not call it a failure worth retrying. The event count is not checked
   // here because one logical event may span several physical lines.
   if(new TextEncoder().encode(sample).byteLength>MAX_LOCAL_TEXT){
     setMultiPass(null);setMultiPassNotice(SAMPLE_TOO_LARGE_NOTICE);
+    return;
+  }
+  if(namedLogValidation&&!namedLogValidation.ok){
+    setMultiPassNotice('Every log type needs a unique name and at least one sample before analysis.');
     return;
   }
   const original=sample;setMultiPass(null);setMultiPassEvent(0);setSelectedMultiPass(null);
@@ -659,9 +679,11 @@ export default function AutoParser({
     onPhase:(phase:'analyzing'|'validating')=>analysisRun.setPhase(run,phase)};
   try{
    let review:MultiPassReview;
-   if(original.includes('\n')||original.includes('\r')||original.includes('\0')||
-      original.startsWith('\x1e')||/^[1-9][0-9]{0,5} /.test(original)){
-    const result=await requestMultiPassBatchPreview(original,fetch,options);
+   const splitNamed=Boolean(namedLogTypes&&namedFileMarkerLines(namedLogTypes,original).length);
+   if(splitNamed||original.includes('\n')||original.includes('\r')||original.includes('\0')||
+      original.startsWith('\x1e')||original.startsWith('\ufeff')||/^[1-9][0-9]{0,5} /.test(original)){
+    const result=splitNamed&&namedLogTypes?await previewNamedFileGroups(namedLogTypes,original,options):
+      await requestMultiPassBatchPreview(original,fetch,options);
     review={raw:original,metadataLines:result.separators.filter(item=>item.kind==='SOURCE_METADATA').length,transportFramingParts:result.separators.filter(item=>item.kind==='SOURCE_FRAMING').length,events:result.events.map(item=>({
      startByte:item.startByte,endByte:item.endByte,preview:item.preview,
     }))};
@@ -691,8 +713,11 @@ export default function AutoParser({
      // The main parsed-completely summary is the single beginner status.
      setMultiPassNotice('');
    }
-  }catch{
-   if(analysisRun.isCurrent(run))setMultiPassNotice(ANALYSIS_UNAVAILABLE_NOTICE);
+  }catch(error){
+   if(analysisRun.isCurrent(run))setMultiPassNotice(
+     error instanceof Error&&error.message==='NAMED_SAMPLE_EVENT_LIMIT'
+       ?'The combined sample has more than 500 events. Reduce the named samples and try again.'
+       :ANALYSIS_UNAVAILABLE_NOTICE);
   }finally{analysisRun.finish(run);}
  }
  const multiPassDerived=useMemo(()=>{
@@ -851,6 +876,7 @@ export default function AutoParser({
          resolvedByReviewedCandidate={reviewedCandidateComplete||neutralCsvComplete}
          metadataLineCount={currentMultiPassReview.metadataLines??0}
          compilerBlockedReason={currentReviewBlock?.reason}
+         mixedNamedFileMarker={mixedNamedFileMarker}
          parserRuleReviewRequired={parserRuleReviewRequired}
          parserRuleReviewEventIndexes={parserRuleReviewEventIndexes}
          readableEventsOffered={Boolean(readable&&!beginnerResolved)}
@@ -1252,9 +1278,10 @@ export default function AutoParser({
          </button>
        </div>
      </section>}
-     {step===2&&<EventTypeMappingReview
+     {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={setOutputGoals}
        draft={draft} setDraft={setDraft} suite={suite}
        originalRawSample={sample}
+       excludedOriginalEvents={parserSetOrigin?.excluded?parserSetOrigin.sourceCount-parserSetOrigin.groupCount:0}
        multipassSourceSample={multiPass?.raw}
        multipassResiduals={multiPass?.raw===sample?multiPass.events.map(event=>event.preview.residuals):undefined}
        multipassRawEvents={multiPass?.raw===sample?multiPass.events.map(event=>sourceTextForByteRange(multiPass.raw,event.startByte,event.endByte)??''):undefined}
@@ -1281,7 +1308,7 @@ export default function AutoParser({
          before generating your parser.</p>}
        <button type="button" className="auto-parser-primary"
          aria-label="Create Parser Files"
-         disabled={!canGenerate||!confirmed()} onClick={()=>{void generate();}}>
+         disabled={requiredOutputMissing||!canGenerate||!confirmed()} onClick={()=>{void generate();}}>
          {busy?'Testing every sample…':'Run Final Test & Create Files'}
        </button>
        {currentEvidence&&<div className="auto-parser-result" aria-label="Auto Parser test evidence">
@@ -1302,6 +1329,10 @@ export default function AutoParser({
              <span>DRAFT files were generated. Native runtime and Stellar target verification are separate; nothing was deployed.</span></>
            :<><strong><CheckCircle2 size={17}/> Parser files created successfully</strong>
              <span>The browser samples passed and DRAFT files were generated. Native runtime and Stellar target verification are separate; nothing was deployed.</span></>}
+         {originalSubset&&originalExcluded>0&&<span role="note" aria-label="Draft coverage of original logs">
+           These draft files were tested on {originalSubset.groupCount} of {originalSubset.sourceCount} original events.{' '}
+           {originalExcluded} original event{originalExcluded===1?' was':'s were'} excluded and {originalExcluded===1?'is':'are'} not covered by this draft.
+         </span>}
          {/* Parsing Success Contract: a partially parsed sample is never presented as a complete success. */}
          {(suite?.events??[]).some(event=>event.parseStatus==='PARTIAL')&&<span role="note" aria-label="Partially parsed sample events">
            {(suite?.events??[]).filter(event=>event.parseStatus==='PARTIAL').length} of {suite?.events.length??0} sample events are only partially parsed, not completely.{' '}

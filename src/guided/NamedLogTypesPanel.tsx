@@ -34,7 +34,7 @@ export default function NamedLogTypesPanel({
       setFileError('That file exceeds 64 KiB. Choose a smaller text sample.');return;
     }
     try{
-      const sample=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      const sample=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer());
       edit(id,{sample});
     }catch{
       setFileError('Could not read this log as UTF-8. Existing samples were preserved.');

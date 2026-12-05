@@ -62,3 +62,24 @@ Verify the real rendered navigation and the ordered stage transitions against
 this specification. Use actual browser evidence for final user acceptance, not
 a static source match. Changes to the public stage order or exposed capabilities
 must update this specification and applicable independent tests together.
+
+
+<!-- requirement: PS-013 -->
+### Sample verdict and required outputs
+
+Sample verdicts distinguish structural parsing, required standard output, and live target evidence. An existing mapping passing type/collision checks does
+not imply that a required field appears. Vendor fields are preserved under
+their own namespace and never count as standard fields. Required output
+checking is opt-in; the denominator includes all events in the current sample
+or chosen event type, including events where the source value is absent.
+The check verifies presence, not the user's intended source semantics; guide
+them to a missing event and let them compare the original and mapped output.
+A declared missing field prevents continuation until fixed or removed from the
+requirements. Optional field absence remains nonblocking.
+
+ChatGPT acceptance is proposal validation, not a parser test. Apply the same
+output check to the original and, when supplied, independent examples. Do not
+imply that unrepresented types were independently tested. Never claim live
+receipt based on local checks, file creation or downloads. After exhausted
+format/recipe attempts offer the official Stellar Cyber support page without
+sending logs; infrastructure and missing evidence keep their own recovery.

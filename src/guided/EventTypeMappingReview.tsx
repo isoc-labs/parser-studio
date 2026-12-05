@@ -2,6 +2,7 @@ import {useMemo,useRef,useState} from 'react';
 import type {ComponentProps,Dispatch,SetStateAction} from 'react';
 import type {ParserDraft} from '../model';
 import {preview} from '../parser';
+import RequiredOutputReview,{ALL_OUTPUT_SCOPE,fieldsForScope,hasMissingOutput,outputScopeForType,type OutputGoals} from './RequiredOutputReview';
 import NormalizationMappingReview from './NormalizationMappingReview';
 import {UNRECOGNIZED_SCOPE,applyFamilyMappingEdit,familyScopes,familySource,projectFamilyDraft} from './familyScopedAssist';
 import {isCarriedFamilyMapping} from './multiEventRouting';
@@ -24,6 +25,10 @@ const REFUSAL:Record<string,string>={
 function EventTypeScopedMappingReview(props:Props){
   const {draft,setDraft,suite}=props;
   const scopes=useMemo(()=>(familyScopes(draft,suite)??[]).filter(scope=>scope.name!==UNRECOGNIZED_SCOPE),[draft,suite]);
+  const [localGoals,setLocalGoals]=useState<OutputGoals>({});
+  const goals=props.outputGoals??localGoals;
+  const setGoals=props.setOutputGoals??setLocalGoals;
+  const commonGoals=fieldsForScope(goals,ALL_OUTPUT_SCOPE);
   const [chosen,setChosen]=useState('');
   const [picked,setPicked]=useState(0);
   const [notice,setNotice]=useState('');
@@ -37,7 +42,15 @@ function EventTypeScopedMappingReview(props:Props){
     const projected=held&&held.base===draft&&held.type===active.name?held.edited:projectFamilyDraft(draft,active.name);
     if(!projected)return null;
     const source=familySource(suite,active);
-    return {draft:projected,source,suite:preview(source,projected)};
+    const projectedSuite=preview(source,projected);
+    // The scoped preview joins this family's records and therefore renumbers physical lines.
+    // Keep source evidence in whole-sample coordinates only when the records line up exactly.
+    const sourceLines=projectedSuite.events.map((event,index)=>{
+      const originalIndex=active.records[index];
+      const record=originalIndex===undefined?undefined:suite.events[originalIndex];
+      return projectedSuite.events.length===active.records.length&&record?.raw===event.raw?record.line:undefined;
+    });
+    return {draft:projected,source,suite:projectedSuite,sourceLines};
   },[draft,suite,active,held]);
   if(!active||!scoped)return <NormalizationMappingReview {...props}/>;
   const pendingChange=Boolean(held&&held.base===draft&&held.type===active.name);
@@ -56,6 +69,9 @@ function EventTypeScopedMappingReview(props:Props){
   // The unparsed-text evidence of the whole sample, for the records of this type in their order.
   const exact=props.multipassSourceSample!==undefined&&props.multipassSourceSample===props.originalRawSample&&
     props.multipassResiduals?.length===suite?.events.length&&props.multipassRawEvents?.length===suite?.events.length;
+  const otherScopeBlocked=hasMissingOutput(suite,commonGoals)||scopes.some(scope=>
+    scope.name!==active.name&&suite&&hasMissingOutput({...suite,events:scope.records.flatMap(index=>suite.events[index]?[suite.events[index]!]:[])},
+      fieldsForScope(goals,outputScopeForType(scope.name))));
   const shared=draft.mappings.length;
   const own=(name:string)=>draft.eventProfiles?.variants.find(variant=>variant.name===name)?.mappings
     .filter(rule=>!isCarriedFamilyMapping(rule)).length??0;
@@ -74,8 +90,12 @@ function EventTypeScopedMappingReview(props:Props){
       </label>
       {notice&&<p role="alert" aria-label="Event type mapping refusal">{notice}</p>}
     </section>
-    <NormalizationMappingReview {...props} key={active.name} draft={scoped.draft} setDraft={scopedSetDraft}
-      suite={scoped.suite} selected={picked} setSelected={setPicked}
+    {commonGoals.length>0&&<RequiredOutputReview label="All event types output check" suite={suite} fields={commonGoals}
+      pending={props.pending} excludedOriginalEvents={props.excludedOriginalEvents}
+      onChange={fields=>setGoals(old=>({...old,[ALL_OUTPUT_SCOPE]:fields}))}/>}
+    <NormalizationMappingReview {...props} outputGoals={goals} setOutputGoals={setGoals}
+      outputScope={outputScopeForType(active.name)} outputScopeBlocked={otherScopeBlocked} key={active.name} draft={scoped.draft} setDraft={scopedSetDraft}
+      suite={scoped.suite} requiredOutputSourceLines={scoped.sourceLines} selected={picked} setSelected={setPicked}
       onContinue={pendingChange?()=>setNotice('A change on this screen is not applied yet: '+notice+' Finish or undo it before continuing.'):props.onContinue}
       originalRawSample={props.originalRawSample===undefined?undefined:scoped.source}
       multipassSourceSample={exact?scoped.source:undefined}

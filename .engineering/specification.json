@@ -15,7 +15,7 @@
     },
     "docs/02_WEB_UI_SPEC.md": {
       "status": "active",
-      "sha256": "04bd8dd98422e58298ab70a81bfad898089bd6e6b7fa6624a410ccc3d150d369"
+      "sha256": "37beebb31427b34ba588b87d6df7a989ace7066ef22efc96623c4df10c8ad8d5"
     },
     "docs/03_FUNCTIONAL_REQUIREMENTS.md": {
       "status": "active",
@@ -908,6 +908,26 @@
         {
           "path": ".github/workflows/quality.yml",
           "contains": "Real UDP 6801 reception through Fluentd 1.7.4 on Ruby 2.4.9"
+        }
+      ]
+    },
+    {
+      "id": "PS-013",
+      "state": "implemented",
+      "source": {
+        "path": "docs/02_WEB_UI_SPEC.md",
+        "contains": "Sample verdicts distinguish structural parsing, required standard output, and live target evidence."
+      },
+      "implementation": [
+        {
+          "path": "src/guided/RequiredOutputReview.tsx",
+          "contains": "export function checkRequiredOutput"
+        }
+      ],
+      "tests": [
+        {
+          "path": "tests/required-output-verdict.spec.ts",
+          "contains": "distinguish vendor preservation, required-field coverage and complete output"
         }
       ]
     }

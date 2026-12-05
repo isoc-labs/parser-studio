@@ -3,6 +3,441 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted timestamp output reports a zone-less holdout separately and never recommends support for a type error",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted excludes reused logs from independent evidence before allowing fresh examples",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted timestamp approval expires when independent examples are edited",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-timestamp.spec.ts",
+      "title": "JSON audit timestamps retain explicit offset differences without inventing invalid or absent times",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-timestamp.spec.ts",
+      "title": "RFC3164 header clock remains source text and does not satisfy a required timestamp",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/java-trace-source-boundary.spec.ts",
+      "title": "Java blank-line framing is withdrawn for a truncated cause and keeps complete events separate",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/web-access-residual.spec.ts",
+      "title": "quoted web access logs retain exact request and timezone without claiming a parser",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ndjson-audit-unicode.spec.ts",
+      "title": "NDJSON audit preserves exact Unicode source and excludes an incomplete escape",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ndjson-audit-number.spec.ts",
+      "title": "NDJSON audit ID precision guidance distinguishes unsafe numeric input from exact quoted IDs",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ndjson-audit-number.spec.ts",
+      "title": "NDJSON audit keeps a long unquoted integer out of the readable subset",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ndjson-repeated-decision.spec.ts",
+      "title": "NDJSON audit entries with repeated decisions are excluded from the readable subset",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/app-quoted-kv-output.spec.ts",
+      "title": "quoted Linux application message does not supply a missing client field",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/json-dotted-address.spec.ts",
+      "title": "an ambiguous dotted JSON field is not emitted or sent for mapping assistance",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/vpn-duration-units.spec.ts",
+      "title": "VPN session duration does not borrow seconds or request timing as milliseconds",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/dhcp-address-role.spec.ts",
+      "title": "DHCP packet source zero is explicit and offered addresses never replace missing source",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/windows-event-format.spec.ts",
+      "title": "Windows Event XML stays unverified; independently supplied JSON maps only the structured address",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/mail-unquoted-response.spec.ts",
+      "title": "unquoted mail reply stays out of the readable subset without inventing positional field names",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/mail-unquoted-response.spec.ts",
+      "title": "reviewed generic mail route keeps the complete reply as text without a normalized decision",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/mail-relay-source-role.spec.ts",
+      "title": "mail relay and quoted delivery text stay distinct from security action and source address",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/tls-scope-boolean.spec.ts",
+      "title": "boolean scope review counts explicit false but not missing scope in TLS logs",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/journal-pid-output.spec.ts",
+      "title": "journal JSON requires an exact scalar process ID without alternate PID fallback",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/load-balancer-port-output.spec.ts",
+      "title": "upstream port review distinguishes numeric output from explicit null and empty string",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/waf-decision-output.spec.ts",
+      "title": "WAF decision coverage does not infer an action from the HTTP response",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/ipv6-flow-address-role.spec.ts",
+      "title": "IPv6 flow mapping excludes translated and observer addresses when initiator is absent",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/dns-address-role.spec.ts",
+      "title": "DNS resolver and answer addresses never stand in for a missing client address",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/json-array-root-output.spec.ts",
+      "title": "root JSON array is one preserved source, not two normalized events",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-batch-envelope.spec.ts",
+      "title": "cloud audit batch strings are preserved without becoming normalized member events",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-batch-envelope.spec.ts",
+      "title": "explicitly unpacked cloud audit events emit only their own source address",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-ip-output.spec.ts",
+      "title": "CloudTrail selected client address does not fall back to a forwarded string or array",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cloud-ip-output.spec.ts",
+      "title": "Kubernetes Audit selected client address does not fall back to a forwarded string or array",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/escaped-extension-output.spec.ts",
+      "title": "CEF escaped field-like text never supplies a missing destination port",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/escaped-extension-output.spec.ts",
+      "title": "LEEF escaped field-like text never supplies a missing destination port",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/syslog-structured-data-scope.spec.ts",
+      "title": "RFC5424 escaped notes and reordered structured data keep duplicate parameter names separate",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/header-body-collision.spec.ts",
+      "title": "RFC5424 matches a required JSON body address without borrowing the identically named header field",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/wrapped-json-output.spec.ts",
+      "title": "RFC5424 JSON manual destination mapping only covers the event that has it",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/wrapped-json-output.spec.ts",
+      "title": "RFC5424 JSON readable subset excludes a malformed neighboring body",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/blocked-transport.spec.ts",
+      "title": "GELF TCP keeps a malformed middle record in the original blocked stream",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/blocked-transport.spec.ts",
+      "title": "RFC6587 keeps a truncated final octet-counted message in the original blocked stream",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/declared-header-edge.spec.ts",
+      "title": "W3C header changes and malformed row widths preserve distinct source evidence",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/declared-header-edge.spec.ts",
+      "title": "Zeek declared unset, empty and escaped markers remain distinct in source review",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "CRLF paste preserves sample identity and output · CEF policy",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "CRLF paste preserves sample identity and output · NDJSON network",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "UTF-8 BOM upload preserves sample identity and output · CEF policy",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "UTF-8 BOM upload preserves sample identity and output · NDJSON network",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-upload.spec.ts",
+      "title": "one BOM-framed uploaded event without newline uses batch framing",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-manual.spec.ts",
+      "title": "manual port conversion exposes the failed event without borrowing another event type output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-manual.spec.ts",
+      "title": "switching event type never opens a missing-output example the user did not select",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-value.spec.ts",
+      "title": "an emitted zero port is distinct from an absent output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-value.spec.ts",
+      "title": "invalid observed port stays review-only and cannot satisfy a required output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-verdict.spec.ts",
+      "title": "distinguish vendor preservation, required-field coverage and complete output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named framed uploads still enforce the combined event cap",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named later JSON upload keeps the original marker and creates a draft",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named later upload preserves framing without removing literal markers",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named mixed upload without file marker can create a combined draft",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
+      "title": "failed named UTF-8 upload keeps existing type bytes and analysis input",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "CSV column labels inside a quoted note never become a header or separate event",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "named pasted and uploaded CSV keep quoted LF and CRLF records within their own group",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-csv-logical-file.spec.ts",
+      "title": "a quoted CSV record spanning pasted and uploaded named samples cannot qualify for export",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
+      "title": "named UTF-8 files count the group separator in the combined byte cap",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/named-source-file.spec.ts",
+      "title": "named file with CRLF retains group and wire identity",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_fortigate_webfilter",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_panos_traffic",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_imperva_cef",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_trendmicro_ds_leef",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_zeek_conn_json",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_okta_system_log",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-holdout.spec.ts",
+      "title": "holdout sample output check agrees with fixture oracle · h_srx_sd_close_deny",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-delayed.spec.ts",
+      "title": "late source analysis cannot replace the newer sample verdict",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/cef-empty-destination.spec.ts",
+      "title": "CEF blank destination and omitted destination stay distinct in evidence but fail the same required output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/leef-tab-header-review.spec.ts",
+      "title": "reviewed explicit LEEF TAB header keeps source values without rewriting implicit logs",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-leef.spec.ts",
+      "title": "wrapped multilingual LEEF keeps source spans and identifies a missing output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-paired.spec.ts",
+      "title": "paired required fields identify the exact missing event · CEF firewall policy",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-paired.spec.ts",
+      "title": "paired required fields identify the exact missing event · NDJSON endpoint connection",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-paired.spec.ts",
+      "title": "paired required fields identify the exact missing event · RFC5424 firewall forwarding",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/preview-cancel-upload.spec.ts",
+      "title": "canceling pending analysis preserves uploaded bytes for manual retry",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/preview-retry-upload.spec.ts",
+      "title": "temporary preview failure preserves uploaded bytes for explicit retry",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
+      "title": "required field limit keeps existing checks and accepts a replacement only after removal",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
+      "title": "new parser starts without the previous parser required fields",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
+      "title": "re-adding a required field does not reopen a dismissed missing-event example",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
+      "title": "adding a missing required field blocks access to a previously generated draft",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "late analysis from older uploaded sample cannot replace the current verdict",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "sample replacement invalidates previous output and artifacts · CEF firewall",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "sample replacement invalidates previous output and artifacts · NDJSON gateway",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-scope.spec.ts",
+      "title": "mixed KV JSON CEF goal stays scoped across type switches",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-scope.spec.ts",
+      "title": "readable RFC5424 subset keeps the original coverage and the recovery action",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-support.spec.ts",
+      "title": "third failed holdout attempt only recommends the appropriate next action",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-support.spec.ts",
+      "title": "third failed schema attempt only recommends the appropriate next action",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/advanced-docker-compilability-probe-20261019.spec.ts",
       "title": "Review Fields remains locked before Analyze Logs on original Docker source",
       "disposition": "REQUIRED"
@@ -300,6 +735,11 @@
     {
       "file": "tests/browser-rejected-local-version-recovery-20261020.spec.ts",
       "title": "a full local history with rejected rows can recover space without losing verified versions",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/combined-access-recovery.spec.ts",
+      "title": "partially parsed combined access logs keep both originals and offer a local repair prompt",
       "disposition": "REQUIRED"
     },
     {
@@ -2733,6 +3173,16 @@
     {
       "file": "tests/usable-beta-repair-warning.spec.ts",
       "title": "unresolved logs warn before manual copying without requiring a separate masking approval",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/utf16-upload-recovery.spec.ts",
+      "title": "UTF-16 uploads preserve the current sample until a UTF-8 file is chosen",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/utf8-upload-limit.spec.ts",
+      "title": "64 KiB UTF-8 upload preserves exact bytes and rejects one-byte overflow",
       "disposition": "REQUIRED"
     },
     {

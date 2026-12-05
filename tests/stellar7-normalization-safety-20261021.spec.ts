@@ -36,7 +36,7 @@ test('fixed Stellar 7.0 Dictionary: conflicting address aliases cannot be bulk-a
   await expect(suggested.getByRole('button',{name:'Apply official mapping request_status'})).toHaveCount(0);
   await suggested.getByRole('button',{name:'Apply official mapping src_ip'}).click();
   await expect(suggested.getByRole('button',{name:'Apply official mapping source_ip'})).toHaveCount(0);
-  await expect(map.getByLabel('Field mapping checks')).toContainText('No mapping problems found');
+  await expect(map.getByLabel('Field mapping checks')).toContainText('No blocking rule errors');
   await expect(map.getByLabel('Field changes only')).toContainText('srcip');
   await expect(page.getByLabel('Auto Parser raw logs')).toHaveCount(0);
 });
@@ -88,7 +88,7 @@ test('7.0 nested field mappings generate real backend DRAFT files with checked d
   await expect(map.getByLabel('Field mapping summary')).toContainText('Matched to Stellar0');
   await expect(map.getByLabel('Field mapping summary')).toContainText('Vendor fields retained6');
   expect(await officialMappings(map.getByLabel('Field mapping editor'))).toEqual({});
-  await expect(map.getByLabel('Field mapping checks')).toContainText('All current field mappings passed the sample checks');
+  await expect(map.getByLabel('Field mapping checks')).toContainText('Current mapping rules passed the checks applied to this sample');
   await map.getByRole('button',{name:'Create Parser',exact:true}).click();
   await expect(page.getByLabel('Create Parser stage')).toBeVisible();
   const response=page.waitForResponse(r=>r.url().endsWith('/parser-pairs/generate')&&r.request().method()==='POST');
