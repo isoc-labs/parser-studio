@@ -239,6 +239,11 @@
     },
     {
       "file": "tests/required-output-value.spec.ts",
+      "title": "a blank login username is kept as evidence but cannot satisfy required output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-value.spec.ts",
       "title": "an emitted zero port is distinct from an absent output",
       "disposition": "REQUIRED"
     },
