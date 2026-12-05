@@ -263,6 +263,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/named-source-bom.spec.ts",
+      "title": "named mixed upload without file marker can create a combined draft",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/named-source-file.spec.ts",
       "title": "failed named UTF-8 upload keeps existing type bytes and analysis input",
       "disposition": "REQUIRED"
