@@ -333,6 +333,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/leef-tab-header-review.spec.ts",
+      "title": "reviewed explicit LEEF TAB header keeps source values without rewriting implicit logs",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-leef.spec.ts",
       "title": "wrapped multilingual LEEF keeps source spans and identifies a missing output",
       "disposition": "REQUIRED"
