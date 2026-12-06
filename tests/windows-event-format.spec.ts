@@ -83,3 +83,63 @@ test('Windows Event XML stays unverified; independently supplied JSON maps only 
  await expect(missing.locator('pre').last()).not.toContainText('"srcip"');
  await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
 });
+
+test('Windows record numbers keep exact string identity without borrowing the event code',async({page})=>{
+ test.setTimeout(65000);
+ const ids=['000042','9007199254740993',undefined];
+ const rows=ids.map((id,index)=>({
+   System:{EventID:4624,EventRecordID:id,Computer:'EXAMPLE'+(index+1)},
+   RenderingInfo:{Message:'합성 로그인 '+(index+1)},
+ }));
+ const lines=rows.map(x=>JSON.stringify(x));
+ const source=lines.join('\n');
+ const bytes=Buffer.from(source);
+ await page.goto('/');
+ await enterSyntheticParserIdentity(page);
+ await page.getByLabel('Auto Parser raw logs').fill(source);
+ const waiting=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const trace=await waiting;
+ const preview:MultiPassBatchPreview=await trace.json();
+ expect(trace.request().postDataJSON().raw).toBe(source);
+ expect(preview.sourceSha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+ expect(preview.events.map(item=>item.preview.status)).toEqual(['SOURCE_PARSED','SOURCE_PARSED','SOURCE_PARSED']);
+ for(const [i,event] of preview.events.entries()){
+   const record=bytes.subarray(event.startByte,event.endByte);
+   expect(record.toString()).toBe(lines[i]);
+   const span=event.preview.spans.find(value=>value.path==='System.EventRecordID');
+   const rawValue=span?record.subarray(span.startByte,span.endByte).toString():undefined;
+   expect(rawValue).toBe(ids[i]===undefined?undefined:JSON.stringify(ids[i]));
+ }
+ await page.getByRole('button',{name:'Review Fields',exact:true}).click();
+ await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+ const map=page.getByLabel('Map Fields stage');
+ const verdict=map.getByLabel('Sample output check');
+ await expect(verdict).toContainText('Parsing complete: 3 / 3 events');
+ await verdict.getByText('Choose required fields',{exact:true}).click();
+ await verdict.getByLabel('Required Stellar field').fill('record_number');
+ await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+ await expect(verdict).toContainText('record_number · 0 / 3 events');
+ const row=map.getByLabel('Field mapping editor').locator('article[data-source-path="System.EventRecordID"]');
+ if(await row.count()===0){
+   const sourceFields=map.getByLabel('Source fields');
+   await sourceFields.getByLabel('Search source fields').fill('System.EventRecordID');
+   await sourceFields.getByRole('button',{name:'EventRecordID',exact:true}).click();
+   await sourceFields.getByRole('button',{name:'Keep as vendor field'}).click();
+ }
+ const vendor=map.locator('details.normalization-vendor-list');
+ if(await vendor.count()&&!await row.isVisible())await vendor.locator('summary').click();
+ await row.locator('input[aria-label^="Stellar field"]').fill('record_number');
+ await expect(verdict).toContainText('record_number · 2 / 3 events');
+ const output=map.locator('.normalization-full-preview pre').nth(2);
+ for(const [i,value] of ids.entries()){
+   await map.getByLabel('Normalization review event').selectOption({index:i});
+   await expect.poll(async()=>JSON.parse((await output.textContent())??'{}').record_number).toBe(value);
+ }
+ await verdict.getByRole('button',{name:'Review record_number in event 3',exact:true}).click();
+ const example=verdict.getByLabel('Missing output example');
+ await example.getByText('Compare original and output',{exact:true}).click();
+ await expect(example.locator('pre').first()).toHaveText(lines[2]!);
+ await expect(example.locator('pre').last()).not.toContainText('"record_number"');
+ await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+});

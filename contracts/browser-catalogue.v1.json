@@ -84,6 +84,11 @@
     },
     {
       "file": "tests/windows-event-format.spec.ts",
+      "title": "Windows record numbers keep exact string identity without borrowing the event code",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/windows-event-format.spec.ts",
       "title": "Windows Event XML stays unverified; independently supplied JSON maps only the structured address",
       "disposition": "REQUIRED"
     },
