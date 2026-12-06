@@ -204,6 +204,11 @@
     },
     {
       "file": "tests/blocked-transport.spec.ts",
+      "title": "mixed Journal line endings ask for a consistent export rather than a custom rule",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/blocked-transport.spec.ts",
       "title": "RFC7464 keeps an invalid JSON record and its neighbors in the original blocked stream",
       "disposition": "REQUIRED"
     },

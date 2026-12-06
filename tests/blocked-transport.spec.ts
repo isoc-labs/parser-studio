@@ -52,3 +52,41 @@ for(const {title,raw,issue,explanation} of streams){
     expect(external).toEqual([]);
   });
 }
+
+test('mixed Journal line endings ask for a consistent export rather than a custom rule',async({page})=>{
+  const lines=['MESSAGE=접근 차단 🌐','PRIORITY=5','','MESSAGE=다음 항목','PRIORITY=6'];
+  const raw=lines[0]+'\r\n'+lines.slice(1).join('\n');
+  const corrected=lines.join('\r\n');
+  const requests:string[]=[];
+  page.on('request',req=>{
+    if(req.method()==='POST'&&req.url().endsWith('/api/v1/multipass/preview-batch'))
+      requests.push(req.postDataJSON().raw);
+  });
+  await page.goto('/');
+  const attempt=async(name:string,source:string)=>{
+    await page.getByLabel('Auto Parser file upload').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(source)});
+    const result=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+    await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+    return (await result).json() as Promise<Batch>;
+  };
+  const first=await attempt('journal-mixed.log',raw);
+  expect(requests).toEqual([raw]);
+  expect(first).toMatchObject({eventCount:1,sourceBytes:Buffer.byteLength(raw),separators:[],events:[
+    {startByte:0,endByte:Buffer.byteLength(raw),preview:{syntax:'UNSUPPORTED_SOURCE_CONTAINER',status:'RAW_ONLY',
+      fields:{},nativeVerified:false,issues:['FRAMING_JOURNAL_MIXED_LINE_ENDINGS']}},
+  ]});
+  const inspector=page.getByLabel('Parse problem inspector');
+  await expect(inspector).toContainText('The Journal export mixes LF and CRLF line endings',{timeout:3500});
+  await expect(inspector).toContainText('Recommended fix · Export a Journal sample with consistent line endings');
+  await expect(inspector.getByRole('button',{name:'Fix with ChatGPT',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+  const second=await attempt('journal-crlf.log',corrected);
+  expect(requests).toEqual([raw,corrected]);
+  expect(second).toMatchObject({eventCount:2,sourceBytes:Buffer.byteLength(corrected),events:[
+    {preview:{status:'PARTIAL',nativeVerified:false,fields:{MESSAGE:'접근 차단 🌐'}}},
+    {preview:{status:'PARTIAL',nativeVerified:false,fields:{MESSAGE:'다음 항목'}}},
+  ]});
+  await expect(inspector.getByText('Export a Journal sample with consistent line endings',{exact:false})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

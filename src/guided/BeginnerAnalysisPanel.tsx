@@ -107,6 +107,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
+    FRAMING_JOURNAL_MIXED_LINE_ENDINGS:'The Journal export mixes LF and CRLF line endings, so its entry boundaries could not be verified.',
     FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE:'A system journal entry has an invalid or repeated field; it was retained for manual review.',
     FRAMING_JOURNAL_MESSAGE_MISSING:'A journal entry lacks the expected MESSAGE field, so its completeness is not verified.',
     SCHEMA_CONTEXT_NOT_IN_DRAFT_COMPILER:'Parser Studio found the column names and values using the original declared header. This structure is not yet supported by the downloadable parser compiler. Review the fields or use ChatGPT Assisted Parser; do not treat the result as ready to deploy.',
@@ -148,6 +149,9 @@ function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
     preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||code==='FRAMING_JSON_SEQ_RECORD_INVALID');
 }
+function hasMixedJournalEndings(preview:MultiPassSourcePreview):boolean{
+  return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JOURNAL_MIXED_LINE_ENDINGS');
+}
 function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(preview.syntax==='ZEEK_TSV_DECLARED')return 'Zeek data row with declared columns';
   if(preview.syntax==='W3C_EFL_DECLARED')return 'W3C data row with declared columns';
@@ -160,6 +164,7 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(leefHeaderNeedsReview(preview,raw))return 'LEEF header needing review';
   if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JSON_SEQ_RECORD_INVALID'))
     return 'JSON sequence with an invalid record';
+  if(hasMixedJournalEndings(preview))return 'Journal export with inconsistent line endings';
   if(wholeEventNeedsRule(preview))return 'custom text format';
   if(prefixedJson(raw))return 'JSON with a text prefix';
   if(syntax.includes('CISCO_ASA')||syntax.includes('FTD')||syntax.includes('BSD_SYSLOG'))return 'security device message';
@@ -193,6 +198,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'source',
     label:'Export a complete CRI sample',
     text:'Include the final F record for the same container stream, then upload the fresh export and select Analyze Logs. A parsing rule cannot restore missing log text.',
+  };
+  if(hasMixedJournalEndings(preview))return {
+    kind:'source',
+    label:'Export a Journal sample with consistent line endings',
+    text:'Export one fresh file with a single line-ending style (LF or CRLF), then upload it and select Analyze Logs. The original was not changed.',
   };
   if(needsFreshTransportSample(preview))return {
     kind:'source',
