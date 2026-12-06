@@ -2895,6 +2895,11 @@
     },
     {
       "file": "tests/novice-transport-framing-20261019.spec.ts",
+      "title": "Journal preserves Unicode separators inside a message as content",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/novice-transport-framing-20261019.spec.ts",
       "title": "Journal CRLF upload preserves complete records without claiming native readiness",
       "disposition": "REQUIRED"
     },
