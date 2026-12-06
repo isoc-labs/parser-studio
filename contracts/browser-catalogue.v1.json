@@ -578,6 +578,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/csv-semicolon-typed-output.spec.ts",
+      "title": "reviewed semicolon CSV preserves quoted punctuation and never guesses a locale-specific port",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/auto-parser-csv-review.spec.ts",
       "title": "Auto Parser reviews the CSV subset of a mixed structured sample without treating JSON or KV as CSV",
       "disposition": "REQUIRED"
