@@ -81,10 +81,35 @@ test('Assisted timestamp output reports a zone-less holdout separately and never
 });
 test('Assisted timestamp approval expires when independent examples are edited',async({page})=>{
  test.setTimeout(85000);
+ await page.addInitScript(()=>{
+   const control=window as Window&{holdNextPreview?:boolean;releasePreview?:()=>void};
+   const RealWorker=window.Worker;
+   window.Worker=class extends RealWorker{
+     override postMessage(message:unknown){
+       if(control.holdNextPreview){
+         control.holdNextPreview=false;
+         control.releasePreview=()=>super.postMessage(message);
+       }else super.postMessage(message);
+     }
+   };
+ });
  await prepare(page);
  await propose(page);
- const result=await testHoldout(page,independent);
+ await page.getByLabel('Additional ChatGPT test logs').fill(independent);
+ await page.getByLabel('Confirm test examples are different').check();
+ await page.evaluate(()=>{
+   (window as Window&{holdNextPreview?:boolean}).holdNextPreview=true;
+ });
+ await page.getByRole('button',{name:'Test Proposed Fix',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>typeof (window as Window&{releasePreview?:()=>void}).releasePreview)).toBe('function');
+ await expect(page.getByText('Testing the proposed fix…',{exact:true})).toBeVisible({timeout:3500});
+ await expect(page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Creating parser files…',exact:true})).toHaveCount(0);
+ await expect(page.getByLabel('ChatGPT fix test result')).toHaveCount(0);
+ await page.evaluate(()=>(window as Window&{releasePreview?:()=>void}).releasePreview?.());
+ const result=page.getByLabel('ChatGPT fix test result');
  await expect(result).toContainText('Overall test: PASS');
+ await expect(page.getByText('Testing the proposed fix…',{exact:true})).toHaveCount(0);
  await requireTime(page);
  const extra=page.getByLabel('Additional ChatGPT test logs');
  const apply=page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true});

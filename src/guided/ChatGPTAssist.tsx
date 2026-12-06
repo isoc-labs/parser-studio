@@ -89,7 +89,8 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
     variation:'PASS'|'FAIL'|'NOT_APPLICABLE';originalSuite:SuiteResult;extraSuite:SuiteResult|null;
   }|null>(null);
   const [notice,setNotice]=useState('');
-  const [busy,setBusy]=useState(false);
+  const [operation,setOperation]=useState<'PREPARE'|'CHECK'|'TEST'|'CREATE'|null>(null);
+  const busy=operation!==null;
   const [context,setContext]=useState<{
     sample:string;draft:ParserDraft;suite:SuiteResult;basePrompt:string;details:string;
   }|null>(null);
@@ -130,7 +131,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
   // An async review belongs to the exact input and approval that started it.
   // Invalidate synchronously on local edits and on committed source changes.
   const epoch=useRef(0);
-  const invalidateOperation=()=>{epoch.current++;setBusy(false);};
+  const invalidateOperation=()=>{epoch.current++;setOperation(null);};
   useLayoutEffect(()=>{
     invalidateOperation();
     setPrompt('');setPromptError('');setCopied(false);setReview(null);
@@ -155,7 +156,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
     }
     if(!reviewedContext.ok){setPromptError(reviewedContext.reason);return;}
     const token=++epoch.current;
-    setBusy(true);setPromptError('');setContext(null);setGenerated(null);
+    setOperation('PREPARE');setPromptError('');setContext(null);setGenerated(null);
     setReview(null);setComparison(null);setCandidateApproval(false);
     setHoldoutAttested(false);setPrompt('');setCopied(false);setResponse('');
     try {
@@ -201,7 +202,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       setPrompt(basePrompt);setAttempt(1);setRetryFailure(null);
     }catch{
       if(token===epoch.current)setPromptError('Could not prepare the reviewed AI prompt. No log data was transmitted.');
-    }finally{if(token===epoch.current)setBusy(false);}
+    }finally{if(token===epoch.current)setOperation(null);}
   }
   async function copyPrompt(){
     if(!prompt)return;
@@ -237,7 +238,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
   async function validate(){
     if(!context||context.sample!==sample||pending||busy||!response.trim())return;
     const token=++epoch.current;
-    setBusy(true);setReview(null);setComparison(null);setGenerated(null);setNotice('');setRetryFailure(null);
+    setOperation('CHECK');setReview(null);setComparison(null);setGenerated(null);setNotice('');setRetryFailure(null);
     try{
       // ChatGPT often wraps the recipe in explanation. Pick out the one JSON recipe and
       // ignore the surrounding prose; the recipe itself is still fully validated below.
@@ -270,7 +271,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       if(token!==epoch.current)return;
       setRetryFailure({failure:'SCHEMA_REJECTED',diagnostic:'INVALID_JSON'});
       setNotice('The AI response could not be validated. No rules changed. '+COPY_DAMAGE_HINT);
-    }finally{if(token===epoch.current)setBusy(false);}
+    }finally{if(token===epoch.current)setOperation(null);}
   }
   async function compareMapping(sourceOnly=false){
     if(!context||context.sample!==sample||!review||!review.ok||busy||pending)return;
@@ -311,7 +312,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       return;
     }
     const token=++epoch.current;
-    setBusy(true);setComparison(null);setGenerated(null);setCandidateApproval(false);setNotice('');
+    setOperation('TEST');setComparison(null);setGenerated(null);setCandidateApproval(false);setNotice('');
     setRetryFailure(null);
     try{
       const candidate=await runPreview(proposal.candidate,sample);
@@ -405,13 +406,13 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       if(token!==epoch.current)return;
       setRetryFailure({failure:'SAMPLE_REGRESSION',diagnostic:'SOURCE_TEST_FAILED'});
       setNotice('Candidate validation failed. Existing rules remain unchanged.');
-    }finally{if(token===epoch.current)setBusy(false);}
+    }finally{if(token===epoch.current)setOperation(null);}
   }
   async function generateVerifiedDraft(){
     if(requiredMissing)return;
     if(!context||context.sample!==sample||!review?.ok||pending||busy||draft.eventProfiles||parserExportIdentityIssue(draft.vendor,draft.name))return;
     const token=++epoch.current;
-    setBusy(true);setGenerated(null);setNotice('');
+    setOperation('CREATE');setGenerated(null);setNotice('');
     try{
       const recovery=review.report.mode==='FULL_RECOVERY';
       const baseline=recovery?null:await buildReviewableRecipe(sample,context.draft,context.suite);
@@ -486,7 +487,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
       setRetryFailure({failure:targetRejected?'RECIPE_UNSUPPORTED':'NATIVE_VALIDATION_FAILED',
         diagnostic:reason??'NATIVE_VALIDATION_FAILED'});
       setNotice((reason?reason+': ':'')+detail+' No files were released and no parser rules were changed.');
-    }finally{if(token===epoch.current)setBusy(false);}
+    }finally{if(token===epoch.current)setOperation(null);}
   }
   const download=(filename:string,content:string)=>{
     const url=URL.createObjectURL(new Blob([content],{type:'application/octet-stream'}));
@@ -624,6 +625,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
             onClick={()=>{void compareMapping(true);}}>Test Original Sample Only</button>}
           {!baselineUnchanged&&<button type="button" className="auto-parser-secondary" disabled={!holdout.trim()||!holdoutAttested||busy||pending}
             onClick={()=>{void compareMapping(false);}}>Test Proposed Fix</button>}
+          {operation==='TEST'&&<p role="status">Testing the proposed fix…</p>}
           {comparison&&<div role="status" aria-label="ChatGPT fix test result">
             <span>Original logs still pass: {originalLogsStillPass(comparison.value)?'YES':'NO'}</span>
             <span>Additional logs tested: {comparison.value.holdoutStatus==='TESTED'?'YES':'NO'}</span>
@@ -657,7 +659,7 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
             disabled={busy||pending||requiredMissing||!!parserExportIdentityIssue(draft.vendor,draft.name)||
               (!baselineUnchanged&&(!comparison?.qualified||!candidateApproval))}
             onClick={()=>{void generateVerifiedDraft();}}>
-            {busy?'Creating parser files…':'Apply Fix & Create Parser Files'} <ArrowRight size={15}/>
+            {operation==='CREATE'?'Creating parser files…':'Apply Fix & Create Parser Files'} <ArrowRight size={15}/>
           </button>
           {generated?.sourceKey===sourceKey&&generated.goal===goal&&<div className="auto-parser-download"
              aria-label="ChatGPT created parser files">
