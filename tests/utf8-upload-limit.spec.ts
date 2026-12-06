@@ -104,4 +104,22 @@ test('a slower earlier upload cannot replace the latest chosen log file',async({
     sourceSha256:createHash('sha256').update(latest).digest('hex'),
     sourceBytes:Buffer.byteLength(latest),eventCount:1,
   });
+
+  // A direct edit is also a newer source choice, even without another file read.
+  await page.evaluate(()=>{
+    const state=window as UploadState;
+    delete state.releaseSlowUpload;
+    state.slowBytesReturned=false;
+  });
+  await input.setInputFiles({name:'slow.json',mimeType:'application/json',buffer:Buffer.from(original)});
+  await page.waitForFunction(()=>typeof (window as UploadState).releaseSlowUpload==='function');
+  const pasted='{"srcip":"203.0.113.70","action":"allow","message":"직접 입력"}\n';
+  await textarea.fill(pasted);
+  await page.evaluate(()=>(window as UploadState).releaseSlowUpload?.());
+  await page.waitForFunction(()=>(window as UploadState).slowBytesReturned===true);
+  await expect(textarea).toHaveValue(pasted);
+  const pastedPreview=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  await pastedPreview;
+  expect(requests).toEqual([latest,pasted]);
 });

@@ -856,6 +856,7 @@ export default function AutoParser({
        <textarea ref={sourceLogRef} spellCheck={false} rows={6} aria-label="Auto Parser raw logs"
          placeholder="Paste representative raw log events here. Parser Studio will detect the structure for you."
          value={sample} onChange={e=>{const value=e.target.value;
+           uploadRevision.current++;
            if(parserSetOriginRef.current?.groupSource!==value){
              parserSetOriginRef.current=null;setParserSetOrigin(null);
            }
