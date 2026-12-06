@@ -93,3 +93,38 @@ for(const entry of cases){
   }
  });
 }
+
+test('Linux Audit keeps identical timestamp and serial separate across source hosts',async({page})=>{
+ const key='msg=audit(1760870000.123:12):';
+ const a='node=fixture-a type=SYSCALL '+key+' syscall=59 success=yes user="검증"';
+ const a2='node=fixture-a type=PATH '+key+' name="/tmp/예제"';
+ const b='node=fixture-b type=USER_LOGIN '+key+' res=failed acct="별도"';
+ const again='node=fixture-a type=PATH '+key+' name="/tmp/다음"';
+ const raw=[a,a2,b,again].join('\n')+'\n';
+ const bytes=Buffer.from(raw);
+ const batch=await responseFor(page,raw);
+ expect(batch).toMatchObject({eventCount:3,sourceBytes:bytes.length,
+   sourceSha256:createHash('sha256').update(bytes).digest('hex'),nativeVerified:false,targetVerified:false});
+ const events=batch.events as Array<{startByte:number;endByte:number;preview:{status:string;syntax:string;
+   fields:{audit:{serial:string;timestamp:string;records:{node:string;type:string}[]}};
+   spans:{path:string;startByte:number;endByte:number}[]}}>;
+ const expected=[[a,a2], [b], [again]];
+ const hosts=[['fixture-a','fixture-a'],['fixture-b'],['fixture-a']];
+ const types=[['SYSCALL','PATH'],['USER_LOGIN'],['PATH']];
+ for(const [i,event] of events.entries()){
+  const exact=bytes.subarray(event.startByte,event.endByte);
+  expect(exact.toString()).toBe(expected[i]!.join('\n'));
+  expect(event.preview).toMatchObject({status:'PARTIAL',syntax:'LINUX_AUDIT_SERIAL_GROUP'});
+  const audit=event.preview.fields.audit;
+  expect(audit).toMatchObject({serial:'12',timestamp:'1760870000.123'});
+  expect(audit.records.map(r=>r.node)).toEqual(hosts[i]);
+  expect(audit.records.map(r=>r.type)).toEqual(types[i]);
+  for(const [index,record] of audit.records.entries()){
+   const span=event.preview.spans.find(s=>s.path==='audit.records['+index+'].node');
+   expect(span).toBeDefined();
+   expect(exact.subarray(span!.startByte,span!.endByte).toString()).toBe(record.node);
+  }
+ }
+ await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

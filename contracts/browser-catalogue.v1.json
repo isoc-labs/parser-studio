@@ -2170,6 +2170,11 @@
     },
     {
       "file": "tests/novice-audit-cri-docker-20261019.spec.ts",
+      "title": "Linux Audit keeps identical timestamp and serial separate across source hosts",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/novice-audit-cri-docker-20261019.spec.ts",
       "title": "Linux Audit multi-record event serial — exact source bytes, partial honesty, browser recovery",
       "disposition": "REQUIRED"
     },
