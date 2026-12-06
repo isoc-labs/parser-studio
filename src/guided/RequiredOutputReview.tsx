@@ -97,6 +97,9 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
       <label>Required Stellar field <input list={suggestions} value={input} onChange={event=>setInput(event.target.value)}/></label>
       <datalist id={suggestions}>{choices.map(option=><option key={option.name} value={option.name}/>)}</datalist>
       <button type="button" disabled={!entry?.mappable||fields.includes(entry.name)||fields.length>=8} onClick={add}>Add required field</button>
+      {entry?.reason==='NON_SCALAR'&&<p role="status">
+        {entry.name} is {entry.documentedTypes[0]?.startsWith('object')?'an object':'a list'}. Choose a single-value field from the suggestions.
+      </p>}
       {fields.map(field=><button type="button" key={field} onClick={()=>remove(field)}>Remove required {field}</button>)}
     </details>}
   </section>;

@@ -146,6 +146,13 @@ test('required field limit keeps existing checks and accepts a replacement only 
   await expect(add).toBeDisabled();
   await input.fill('not_a_stellar_field');
   await expect(add).toBeDisabled();
+  await input.fill('domain_list');
+  await expect(add).toBeDisabled();
+  const note=verdict.getByText('domain_list is a list. Choose a single-value field from the suggestions.');
+  await expect(note).toBeVisible();
+  await expect(verdict.getByRole('button',{name:'Remove required domain_list'})).toHaveCount(0);
+  await input.fill('dstip');
+  await expect(note).toHaveCount(0);
   await expect(verdict.getByRole('button',{name:/^Remove required /})).toHaveCount(5);
 });
 
