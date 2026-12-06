@@ -269,6 +269,11 @@
     },
     {
       "file": "tests/required-output-verdict.spec.ts",
+      "title": "a vendor namespace matching a Stellar namespace does not satisfy a required output",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-verdict.spec.ts",
       "title": "distinguish vendor preservation, required-field coverage and complete output",
       "disposition": "REQUIRED"
     },

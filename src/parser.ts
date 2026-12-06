@@ -313,6 +313,8 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
       ok:true});
   }
   const mapped = new Set<string>();
+  const vendorOutputPaths=new Set<string>();
+  const vendorNamespace=draft.vendor.trim()||'vendor';
   // While fields are kept (Q3-1) the manufacturer name is the vendor namespace: a top or ns mapping never writes into
   // it, whatever the event holds (final re-audit H-1; backend/src/validate.ts refuses the project).
   const keptNamespace=draft.preserveUnmapped===true&&draft.format!=='generic_structural'?draft.vendor.trim()||'vendor':undefined;
@@ -393,6 +395,8 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
     }
     if(!assignNormalizedPath(container,target,converted.value)){
       error('normalize','INVALID_MAPPING','Could not assign output field: '+target,target);
+    }else if(group==='vendor_fields'){
+      vendorOutputPaths.add(vendorNamespace+'.'+target);
     }
   }
   // Owner decision Q3-1: a field no mapping reads is kept in the vendor namespace (src/unmappedFields.ts).
@@ -422,8 +426,10 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
         break;
       }
       if(existing===undefined)ownSet(normalized,vendor,{});
-      if(!assignUnmapped(normalized[vendor] as Record<string,unknown>,unmappedOutputPath(leaf.path,occupied),text))
+      const path=unmappedOutputPath(leaf.path,occupied);
+      if(!assignUnmapped(normalized[vendor] as Record<string,unknown>,path,text))
         error('normalize','TARGET_COLLISION','An unmapped source field could not be kept without overwriting another: '+field,field);
+      else vendorOutputPaths.add(vendorNamespace+'.'+path.join('.'));
     }
   }
   // Native Ruby checks typed protocol-pair semantics at normalization exit.
@@ -437,6 +443,11 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   // pre-enrichment normalized fields untouched in its diagnostic callback.
   const canEnrich=matched&&!diagnostics.some(issue=>issue.severity==='error');
   const preEnrichment=canEnrich?structuredClone(normalized):null;
+  const enrichedTargets=(canEnrich?draft.guided?.enrichment??[]:[]).flatMap(rule=>
+    rule.operator==='split_field'?(rule.targets??[]):[rule.target.trim()]);
+  const vendorEnrichmentTargets=enrichedTargets.filter(target=>
+    (target===vendorNamespace||target.startsWith(vendorNamespace+'.'))&&
+    !normalizedPathExists(normalized,target));
   // Dotted paths share the bounded source lookup contract with native Ruby.
   for (const [index, rule] of (canEnrich?draft.guided?.enrichment??[]:[]).entries()) {
     const step=index+1;
@@ -515,10 +526,7 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   }
   // The native DRAFT validates every final enriched official field.
   // A successful browser mapping must not hide invalid enrichment output.
-  const enrichedTargets=(canEnrich?draft.guided?.enrichment??[]:[]).flatMap(rule=>
-    rule.operator==='split_field'?(rule.targets??[]):[rule.target]);
   for(const target of enrichedTargets){
-    const vendorNamespace=draft.vendor.trim()||'vendor';
     if(target===vendorNamespace||target.startsWith(vendorNamespace+'.'))continue;
     const meta=findStellarMetadataField(target);
     if(!meta?.mappable||!meta.mappingType)continue;
@@ -546,6 +554,10 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
     // invalid official value in a browser preview that native Ruby rolls back.
     for(const key of Object.keys(normalized))delete normalized[key];
     for(const [key,value] of Object.entries(preEnrichment))ownSet(normalized,key,value);
+  }else{
+    for(const target of vendorEnrichmentTargets){
+      if(lookupFieldValue(normalized,target).found)vendorOutputPaths.add(target);
+    }
   }
   const unmapped = Object.keys(fields).filter((field) => !mapped.has(field));
   if (unmapped.length) diagnostics.push({ stage: 'normalize', severity: 'warning', code: 'UNMAPPED_FIELDS', message: unmapped.length + ' source fields remain available without mappings' });
@@ -558,6 +570,7 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   trace.push({ stage: 'Compatibility', detail: 'Browser approximation only; no Fluentd or Stellar import test', ok: false });
   return {
     id: 'event-' + (index + 1), line, raw, detected, effectiveFormat, fields, normalized, unmapped,
+    ...(vendorOutputPaths.size?{vendorOutputPaths:[...vendorOutputPaths]}:{}),
     ...(draft.eventProfiles?{eventFamily:family.name}:{}),
     ...(readingFamily?{readingFamily}:{}),
     ...(bodyKind?{bodyKind}:{}),

@@ -94,6 +94,8 @@ export interface EventResult {
   effectiveFormat: ConcreteFormat | 'unknown';
   fields: Record<string, unknown>;
   normalized: Record<string, unknown>;
+  /** Preview-only provenance for vendor values whose paths can resemble Stellar fields. */
+  vendorOutputPaths?: readonly string[];
   eventFamily?: string;
   /** The family the mixed router read the event with (src/grammar/extractEvent.ts); absent for other formats. */
   readingFamily?: string;

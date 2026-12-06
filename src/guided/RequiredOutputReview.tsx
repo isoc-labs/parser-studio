@@ -16,12 +16,12 @@ function hasOutput(value:unknown):boolean{
 }
 
 // Count every event in the applicable sample, even if the source is absent.
-export function checkRequiredOutput(events:readonly Pick<SuiteResult['events'][number],'normalized'>[],fields:readonly string[]){
+export function checkRequiredOutput(events:readonly Pick<SuiteResult['events'][number],'normalized'|'vendorOutputPaths'>[],fields:readonly string[]){
   return fields.map(field=>{
     const missing:number[]=[];
     events.forEach((event,i)=>{
       const found=lookupFieldValue(event.normalized,field);
-      if(!found.found||!hasOutput(found.value))missing.push(i);
+      if(event.vendorOutputPaths?.includes(field)||!found.found||!hasOutput(found.value))missing.push(i);
     });
     return {field,total:events.length,present:events.length-missing.length,missing};
   });
@@ -88,7 +88,9 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     {!pending&&focused&&example&&<section aria-label="Missing output example">
       <strong>{example.field} · event {example.index+1}</strong>
       {typeof sourceLine==='number'&&sourceLine!==example.index+1&&<small> · Sample line {sourceLine}</small>}
-      <p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>
+      {focused.vendorOutputPaths?.includes(example.field)
+        ?<p>A same-named value is preserved as a vendor field, not a Stellar standard field. Review its mapping.</p>
+        :<p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>}
       <details><summary>Compare original and output</summary><pre>{focused.raw}</pre><pre>{JSON.stringify(focused.normalized,null,2)}</pre></details>
     </section>}
     {onChange&&<details>

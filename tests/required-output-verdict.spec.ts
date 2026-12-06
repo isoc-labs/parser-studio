@@ -46,3 +46,36 @@ test('distinguish vendor preservation, required-field coverage and complete outp
     }
   }
 });
+
+test('a vendor namespace matching a Stellar namespace does not satisfy a required output',async({page})=>{
+  test.setTimeout(65000);
+  const hashes=['a'.repeat(64),'b'.repeat(64)];
+  const lines=hashes.map((sha256,i)=>JSON.stringify({hash:{sha256},marker:'합성 파일 '+(i+1)}));
+  await page.goto('/');
+  await page.getByLabel('Parser manufacturer').fill('file');
+  await page.getByLabel('Parser product',{exact:true}).fill('Namespace Boundary');
+  await page.getByLabel('Auto Parser raw logs').fill(lines.join('\n'));
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  await page.getByRole('button',{name:'Review Fields',exact:true}).click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields'}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  await expect(verdict).toContainText('Parsing complete: 2 / 2 events');
+  await expect(verdict).toContainText('No Stellar standard fields matched');
+  const row=map.getByLabel('Field mapping editor').locator('article[data-source-path="hash.sha256"]');
+  await row.locator('input[aria-label^="Stellar field"]').fill('hash.sha256');
+  await expect(row).toContainText('Destination: hash.sha256 (manufacturer namespace in generated output)');
+  const rawOutput=map.locator('.normalization-full-preview pre').nth(2);
+  await expect.poll(async()=>JSON.parse((await rawOutput.textContent())??'{}').file?.hash?.sha256).toBe(hashes[0]);
+  await verdict.getByText('Choose required fields',{exact:true}).click();
+  await verdict.getByLabel('Required Stellar field').fill('file.hash.sha256');
+  await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+  await expect(verdict).toContainText('file.hash.sha256 · 0 / 2 events',{timeout:4000});
+  await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+  await verdict.getByRole('button',{name:'Review file.hash.sha256 in event 1',exact:true}).click();
+  const evidence=verdict.getByLabel('Missing output example');
+  await expect(evidence).toContainText('preserved as a vendor field, not a Stellar standard field');
+  await evidence.getByText('Compare original and output',{exact:true}).click();
+  await expect(evidence.locator('pre').first()).toHaveText(lines[0]!);
+  expect(JSON.parse((await evidence.locator('pre').last().textContent())??'{}').file?.hash?.sha256).toBe(hashes[0]);
+});
