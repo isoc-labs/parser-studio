@@ -81,6 +81,7 @@ function repeatedFieldNames(raw:string,preview?:MultiPassSourcePreview):string[]
 const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
 const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
 const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
+const JSON_LIMIT_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DEPTH_OR_FIELD_LIMIT';
 function hasIncompleteCefHeader(preview:MultiPassSourcePreview):boolean{
   return /(?:^|\+)CEF(?:_|$)/i.test(preview.syntax)&&preview.issues.includes('STRUCTURED_HEADER_INCOMPLETE');
 }
@@ -106,6 +107,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
   }
   const known:Record<string,string>={
     [JSON_CHARACTER_REVIEW]:'This JSON contains an incomplete Unicode escape. The original text was kept without substituting a character.',
+    [JSON_LIMIT_REVIEW]:'This event exceeds the JSON nesting or field limit. The original text was kept without extracting values.',
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
     FRAMING_JSON_SEQ_RECORD_INVALID:'A JSON sequence record contains invalid JSON, so this sample cannot be used to verify the stream.',
@@ -193,6 +195,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'source',
     label:'Export a fresh JSON sample with complete characters',
     text:'Check the log exporter for incomplete Unicode escapes, then analyze a fresh sample. A parsing rule cannot tell which character was intended.',
+  };
+  if(preview.issues.includes(JSON_LIMIT_REVIEW))return {
+    kind:'source',
+    label:'Export JSON with less nesting or fewer fields',
+    text:'Keep this original sample. In the exporter, write one event per JSON object with only the fields you need, then analyze the new export.',
   };
   if(preview.issues.includes(JSON_KEY_REVIEW))return {
     kind:'source',
@@ -385,6 +392,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const numberExplanation=current&&(parserRuleReviewRequired||current.event.preview.issues.includes(JSON_NUMBER_REVIEW))
     ?unsafeJsonNumberExplanation(raw):null;
   const numberReview=Boolean(numberExplanation||current?.event.preview.issues.includes(JSON_NUMBER_REVIEW));
+  const jsonLimitReview=Boolean(current?.event.preview.issues.includes(JSON_LIMIT_REVIEW));
   const cefHeaderReview=Boolean(current&&hasIncompleteCefHeader(current.event.preview));
   const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired,numberReview):null;
   const preservedSpans=current?.event.preview.spans??[];
@@ -394,7 +402,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!numberReview&&!cefHeaderReview&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -493,11 +501,12 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
         ?'Fields extracted — parser rule needs review'
         :jsonKeyReview?'JSON field names need review'
         :jsonCharacterReview?'JSON characters need review'
+        :jsonLimitReview?'JSON nesting or field limit reached'
         :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
       <p>{numberReview?<>Parser Studio kept this event, but cannot create a parser that would round its original number.</>
         :parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
-        :jsonKeyReview||jsonCharacterReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
+        :jsonKeyReview||jsonCharacterReview||jsonLimitReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
         :cefHeaderReview?<>Parser Studio kept the original event but could not verify its CEF header.</>
         :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered

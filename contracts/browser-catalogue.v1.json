@@ -163,6 +163,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/otlp-attribute-source.spec.ts",
+      "title": "deep OTLP JSON needs a simpler export without guessing scalar addresses or timestamps",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/cloud-batch-envelope.spec.ts",
       "title": "cloud audit batch strings are preserved without becoming normalized member events",
       "disposition": "REQUIRED"
