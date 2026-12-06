@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto';
-import {test,expect} from '@playwright/test';
+import {test,expect} from './support/downloadSink';
 import {enterSyntheticParserIdentity} from './support/parserIdentity';
 import type {MultiPassBatchPreview} from '../src/guided/multipassPreviewClient';
 
