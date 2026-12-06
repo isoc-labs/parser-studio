@@ -116,7 +116,7 @@ def _json_seq(raw:str,max_events:int,parser):
 
 def _journal(raw:str,max_events:int):
     if not (raw.startswith(('MESSAGE=','__CURSOR=','_BOOT_ID=')) and
-            '\n\n' in raw and '\x00' not in raw):
+            '\x00' not in raw and re.search(r'(?:\r?\n){2}',raw)):
         return None
     # Whole records are paragraphs separated by an empty line. The lexical
     # field value is the original substring to the end of its physical line.

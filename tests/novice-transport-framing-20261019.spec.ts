@@ -31,3 +31,28 @@ for(const item of examples){
   expect(errors).toEqual([]);
  });
 }
+
+test('Journal CRLF upload preserves complete records without claiming native readiness',async({page})=>{
+ const rows=['MESSAGE=접근 차단 🌐\r\nPRIORITY=5','MESSAGE=다음 항목\r\nPRIORITY=6'];
+ const separator='\r\n\r\n';
+ const raw=rows.join(separator);
+ const bytes=Buffer.from(raw);
+ await page.goto('/');
+ await page.getByLabel('Auto Parser file upload').setInputFiles({name:'journal-crlf.log',mimeType:'text/plain',buffer:bytes});
+ const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const response=await pending;
+ expect(response.request().postDataJSON().raw).toBe(raw);
+ const result=await response.json();
+ expect(result).toMatchObject({eventCount:2,sourceBytes:bytes.length});
+ expect(result.events.map((e:{startByte:number;endByte:number})=>bytes.subarray(e.startByte,e.endByte).toString())).toEqual(rows);
+ expect(result.events.map((e:{preview:object})=>e.preview)).toMatchObject([
+   {syntax:'JOURNAL_EXPORT_GROUP',status:'PARTIAL',nativeVerified:false,fields:{MESSAGE:'접근 차단 🌐',PRIORITY:'5'}},
+   {syntax:'JOURNAL_EXPORT_GROUP',status:'PARTIAL',nativeVerified:false,fields:{MESSAGE:'다음 항목',PRIORITY:'6'}},
+ ]);
+ const boundary=Buffer.byteLength(rows[0]!);
+ expect(result.separators).toContainEqual(expect.objectContaining({kind:'SOURCE_FRAMING',startByte:boundary,endByte:boundary+Buffer.byteLength(separator)}));
+ await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Create Parser',exact:true})).toHaveCount(0);
+});
