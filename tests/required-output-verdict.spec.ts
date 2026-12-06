@@ -78,4 +78,13 @@ test('a vendor namespace matching a Stellar namespace does not satisfy a require
   await evidence.getByText('Compare original and output',{exact:true}).click();
   await expect(evidence.locator('pre').first()).toHaveText(lines[0]!);
   expect(JSON.parse((await evidence.locator('pre').last().textContent())??'{}').file?.hash?.sha256).toBe(hashes[0]);
+
+  // Removing the explicit match preserves this source path as an unmapped
+  // vendor value. It still cannot fulfill the required Stellar field.
+  await row.getByRole('button',{name:/Remove normalization/}).click();
+  await expect(row).toHaveCount(0);
+  await expect.poll(async()=>JSON.parse((await rawOutput.textContent())??'{}').file?.hash?.sha256).toBe(hashes[0]);
+  await expect(verdict).toContainText('file.hash.sha256 · 0 / 2 events');
+  await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+  await expect(evidence).toContainText('preserved as a vendor field, not a Stellar standard field');
 });
