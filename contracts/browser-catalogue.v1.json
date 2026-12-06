@@ -88,6 +88,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/sysmon-command-line.spec.ts",
+      "title": "Sysmon command line preserves quotes and never borrows the parent command",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/windows-event-format.spec.ts",
       "title": "Windows record numbers keep exact string identity without borrowing the event code",
       "disposition": "REQUIRED"
