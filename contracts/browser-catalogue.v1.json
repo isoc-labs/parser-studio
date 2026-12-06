@@ -83,6 +83,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/endpoint-file-hash.spec.ts",
+      "title": "Endpoint file hashes do not borrow process or alternate hash algorithms",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/windows-event-format.spec.ts",
       "title": "Windows record numbers keep exact string identity without borrowing the event code",
       "disposition": "REQUIRED"
