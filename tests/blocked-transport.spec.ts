@@ -4,6 +4,9 @@ const message='<134>1 2026-12-03T08:05:00Z host demo 42 evt - action=deny user="
 const prefix=Buffer.byteLength(message,'utf8')+' ';
 const gelf=(text:string)=>JSON.stringify({version:'1.1',host:'fixture-host',short_message:text,level:3});
 const streams=[
+  {title:'RFC7464 keeps an invalid JSON record and its neighbors in the original blocked stream',
+    issue:'FRAMING_JSON_SEQ_RECORD_INVALID', explanation:'A JSON sequence record contains invalid JSON',
+    raw:'\x1e{"action":"deny","message":"검증 🌐"}\n\x1e{"action":}\n\x1e{"action":"allow","message":"다음"}\n'},
   {title:'GELF TCP keeps a malformed middle record in the original blocked stream',
     issue:'FRAMING_INVALID_GELF_JSON', explanation:'A GELF record contains invalid JSON',
     raw:gelf('정상 🌐')+'\0{"version":"1.1","host":\0'+gelf('다음')+'\0'},

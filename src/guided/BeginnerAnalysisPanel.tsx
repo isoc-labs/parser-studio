@@ -103,6 +103,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     [JSON_CHARACTER_REVIEW]:'This JSON contains an incomplete Unicode escape. The original text was kept without substituting a character.',
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
+    FRAMING_JSON_SEQ_RECORD_INVALID:'A JSON sequence record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
@@ -145,7 +146,7 @@ function leefHeaderNeedsReview(preview:MultiPassSourcePreview,raw=''):boolean{
 }
 function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
-    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED');
+    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||code==='FRAMING_JSON_SEQ_RECORD_INVALID');
 }
 function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(preview.syntax==='ZEEK_TSV_DECLARED')return 'Zeek data row with declared columns';
@@ -157,6 +158,8 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   const syntax=preview.syntax.toUpperCase();
   if(syntax.includes('LEEF_2_IMPLICIT_TAB'))return 'LEEF event with implicit TAB delimiters';
   if(leefHeaderNeedsReview(preview,raw))return 'LEEF header needing review';
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JSON_SEQ_RECORD_INVALID'))
+    return 'JSON sequence with an invalid record';
   if(wholeEventNeedsRule(preview))return 'custom text format';
   if(prefixedJson(raw))return 'JSON with a text prefix';
   if(syntax.includes('CISCO_ASA')||syntax.includes('FTD')||syntax.includes('BSD_SYSLOG'))return 'security device message';
