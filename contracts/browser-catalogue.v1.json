@@ -58,6 +58,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/kv-incomplete-quote.spec.ts",
+      "title": "an unclosed KV quote needs a fresh export and never promotes a port inside the note",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/app-quoted-kv-output.spec.ts",
       "title": "quoted Linux application message does not supply a missing client field",
       "disposition": "REQUIRED"

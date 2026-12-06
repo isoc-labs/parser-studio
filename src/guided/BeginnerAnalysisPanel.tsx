@@ -82,6 +82,7 @@ const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
 const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
 const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
 const JSON_LIMIT_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DEPTH_OR_FIELD_LIMIT';
+const KV_QUOTE_REVIEW='KV_QUOTE_UNCLOSED';
 function hasIncompleteCefHeader(preview:MultiPassSourcePreview):boolean{
   return /(?:^|\+)CEF(?:_|$)/i.test(preview.syntax)&&preview.issues.includes('STRUCTURED_HEADER_INCOMPLETE');
 }
@@ -225,6 +226,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'leef',
     label:'Review the LEEF delimiter before creating parser files',
     text:'The source values were extracted from an implicit TAB-delimited LEEF event. This exact event does not match the currently reviewed downloadable parser grammar. If your exporter can produce an explicit delimiter, edit a copy of the LEEF 2.0 input to place |0x09| before its TAB-separated key=value fields, then analyze that input again. Any parser files created from the edited sample target the explicit form; the original input was not changed automatically.',
+  };
+  if(preview.issues.includes(KV_QUOTE_REVIEW))return {
+    kind:'source',
+    label:'Export a fresh sample with complete quoted values',
+    text:'Check that the exporter closes and escapes quoted values correctly, then analyze a fresh sample. Do not treat text inside the affected quote as separate fields.',
   };
   if(hasIncompleteCefHeader(preview))return {
     kind:'source',
@@ -393,6 +399,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     ?unsafeJsonNumberExplanation(raw):null;
   const numberReview=Boolean(numberExplanation||current?.event.preview.issues.includes(JSON_NUMBER_REVIEW));
   const jsonLimitReview=Boolean(current?.event.preview.issues.includes(JSON_LIMIT_REVIEW));
+  const kvQuoteReview=Boolean(current?.event.preview.issues.includes(KV_QUOTE_REVIEW));
   const cefHeaderReview=Boolean(current&&hasIncompleteCefHeader(current.event.preview));
   const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired,numberReview):null;
   const preservedSpans=current?.event.preview.spans??[];
@@ -402,7 +409,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&!kvQuoteReview&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -502,11 +509,13 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
         :jsonKeyReview?'JSON field names need review'
         :jsonCharacterReview?'JSON characters need review'
         :jsonLimitReview?'JSON nesting or field limit reached'
+        :kvQuoteReview?'Quoted value needs review'
         :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
       <p>{numberReview?<>Parser Studio kept this event, but cannot create a parser that would round its original number.</>
         :parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
         :jsonKeyReview||jsonCharacterReview||jsonLimitReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
+        :kvQuoteReview?<>Parser Studio kept this event and the fields it could read before the unfinished quoted value.{readableEventsOffered?' You can review the readable events separately.':''}</>
         :cefHeaderReview?<>Parser Studio kept the original event but could not verify its CEF header.</>
         :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered
