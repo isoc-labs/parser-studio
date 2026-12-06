@@ -473,6 +473,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/cef-incomplete-header.spec.ts",
+      "title": "incomplete CEF headers ask for a complete export rather than a custom parser rule",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-scope.spec.ts",
       "title": "mixed KV JSON CEF goal stays scoped across type switches",
       "disposition": "REQUIRED"
