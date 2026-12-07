@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/wireless-station-mac.spec.ts",
+      "title": "Wireless association logs do not substitute the access point MAC for a missing station MAC",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/csv-truncated-recovery.spec.ts",
       "title": "uploaded CRLF CSV preserves an ambiguous tail and recovers exact complete record boundaries",
       "disposition": "REQUIRED"
