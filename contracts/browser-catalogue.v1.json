@@ -2114,6 +2114,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/flow-protocol-pair.spec.ts",
+      "title": "contradictory normalized protocol fields block a draft without inventing a missing name",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/normalization-security-families.spec.ts",
       "title": "normalization Full User E2E · AWS WAF · AWS WAF-style HTTP event",
       "disposition": "REQUIRED"
