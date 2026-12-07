@@ -163,6 +163,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/cef-nat-source-address.spec.ts",
+      "title": "CEF NAT keeps the translated address as evidence without filling a missing original source",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/ipv6-flow-address-role.spec.ts",
       "title": "IPv6 flow mapping excludes translated and observer addresses when initiator is absent",
       "disposition": "REQUIRED"
