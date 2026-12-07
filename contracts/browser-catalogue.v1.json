@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/object-access-mask.spec.ts",
+      "title": "Object access logs keep denied zero rights distinct from unrecorded granted rights",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-timestamp.spec.ts",
       "title": "Delayed audit delivery does not replace a missing event timestamp with collection time",
       "disposition": "REQUIRED"
