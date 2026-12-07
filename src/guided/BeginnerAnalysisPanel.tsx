@@ -83,6 +83,7 @@ const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
 const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
 const JSON_LIMIT_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DEPTH_OR_FIELD_LIMIT';
 const KV_QUOTE_REVIEW='KV_QUOTE_UNCLOSED';
+const DOCKER_INCOMPLETE='FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM';
 function hasIncompleteCefHeader(preview:MultiPassSourcePreview):boolean{
   return /(?:^|\+)CEF(?:_|$)/i.test(preview.syntax)&&preview.issues.includes('STRUCTURED_HEADER_INCOMPLETE');
 }
@@ -112,6 +113,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
     FRAMING_JSON_SEQ_RECORD_INVALID:'A JSON sequence record contains invalid JSON, so this sample cannot be used to verify the stream.',
+    [DOCKER_INCOMPLETE]:'The Docker JSON-file sample is missing its final line ending or does not use LF line endings. The original bytes were kept.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
@@ -211,6 +213,11 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     kind:'source',
     label:'Export a complete CRI sample',
     text:'Include the final F record for the same container stream, then upload the fresh export and select Analyze Logs. A parsing rule cannot restore missing log text.',
+  };
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes(DOCKER_INCOMPLETE))return {
+    kind:'source',
+    label:'Export a complete Docker JSON-file sample',
+    text:'Export complete records with LF line endings, including the final line ending, then upload or paste the fresh sample and select Analyze Logs.',
   };
   if(hasMixedJournalEndings(preview))return {
     kind:'source',

@@ -128,3 +128,50 @@ test('Linux Audit keeps identical timestamp and serial separate across source ho
  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
+
+test('an incomplete Docker JSON-file sample needs a fresh export, not a parsing rule',async({page})=>{
+ const input=page.getByLabel('Auto Parser raw logs');
+ const rows=[
+   {log:'합성 예제\n내부 줄바꿈',stream:'stdout',time:'2026-12-06T08:20:00.123456789Z'},
+   {log:'두 번째 이벤트\n',stream:'stderr',time:'2026-12-06T08:20:01.123456789Z'},
+ ];
+ const full=rows.map(row=>JSON.stringify(row)).join('\n')+'\n';
+ const broken=full.slice(0,-1);
+ const preview=async(raw:string)=>{
+   await input.fill(raw);
+   const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+   await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+   const response=await pending;
+   expect(response.request().postDataJSON().raw).toBe(raw);
+   const batch=await response.json();
+   expect(batch).toMatchObject({sourceBytes:Buffer.byteLength(raw),
+     sourceSha256:createHash('sha256').update(raw).digest('hex'),nativeVerified:false,targetVerified:false});
+   await expect(input).toHaveValue(raw);
+   return batch;
+ };
+
+ await page.goto('/');
+ const incomplete=await preview(broken);
+ expect(incomplete.eventCount).toBe(1);
+ expect(incomplete.events[0]).toMatchObject({startByte:0,endByte:Buffer.byteLength(broken),
+   preview:{status:'RAW_ONLY',syntax:'UNSUPPORTED_SOURCE_CONTAINER',fields:{},
+     issues:['FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM']}});
+ const inspector=page.getByLabel('Parse problem inspector');
+ await expect(inspector).toContainText('Export a complete Docker JSON-file sample');
+ await expect(inspector).toContainText('including the final line ending');
+ await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+ const review=page.getByRole('button',{name:'Review Fields',exact:true});
+ await expect(review).toBeDisabled();
+
+ const complete=await preview(full);
+ expect(complete.eventCount).toBe(2);
+ for(const [index,row] of complete.events.entries()){
+   const lexical=Buffer.from(full).subarray(row.startByte,row.endByte).toString('utf8');
+   expect(lexical).toBe(JSON.stringify(rows[index]));
+   expect(row.preview).toMatchObject({status:'PARTIAL',syntax:'DOCKER_JSON_FILE',fields:rows[index],
+     nativeVerified:false,targetVerified:false});
+ }
+ await expect(inspector).toContainText('not yet be verified for this exact transport or container');
+ await expect(review).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

@@ -2200,6 +2200,11 @@
     },
     {
       "file": "tests/novice-audit-cri-docker-20261019.spec.ts",
+      "title": "an incomplete Docker JSON-file sample needs a fresh export, not a parsing rule",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/novice-audit-cri-docker-20261019.spec.ts",
       "title": "Docker JSON-file source wrapper — exact source bytes, partial honesty, browser recovery",
       "disposition": "REQUIRED"
     },
