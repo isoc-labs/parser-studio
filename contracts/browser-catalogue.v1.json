@@ -83,6 +83,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/pam-account-source.spec.ts",
+      "title": "PAM target account mapping does not borrow logname or remote user when user is absent or empty",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/kubernetes-audit-actor.spec.ts",
       "title": "Kubernetes audit never uses an impersonated username as the authenticated actor",
       "disposition": "REQUIRED"
