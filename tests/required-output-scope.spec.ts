@@ -119,4 +119,22 @@ test('readable RFC5424 subset keeps the original coverage and the recovery actio
   await expect(page.getByLabel('Add Logs stage')).toBeVisible();
   await expect(files).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Create Parser Files',exact:true})).toHaveCount(0);
+
+  // New sample has the same readable record but different original coordinates.
+  const replacement=[line(4,4),good,'',line(5,5)].join('\n');
+  await page.getByLabel('Auto Parser raw logs').fill(replacement);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  await expect(offer).toContainText('1 of 3 events were read completely');
+  await offer.getByRole('button',{name:'Continue with readable events'}).click();
+  await openMapping(page);
+  const replacementCheck=await requireField(page,'dstport');
+  await expect(replacementCheck).toContainText('dstport · 0 / 1 events');
+  await replacementCheck.getByRole('button',{name:'Review dstport in event 1',exact:true}).click();
+  const replacementEvidence=replacementCheck.getByLabel('Missing output example');
+  await expect(replacementEvidence).toContainText('Original sample line 2');
+  await expect(replacementEvidence).not.toContainText('Original sample line 4');
+  await replacementEvidence.getByText('Compare original and output',{exact:true}).click();
+  await expect(replacementEvidence.locator('pre').first()).toHaveText(good);
+  await expect(page.getByLabel('Map Fields stage').getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+  await expect(files).toHaveCount(0);
 });
