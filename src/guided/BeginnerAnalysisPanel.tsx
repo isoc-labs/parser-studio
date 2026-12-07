@@ -84,6 +84,7 @@ const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
 const JSON_LIMIT_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DEPTH_OR_FIELD_LIMIT';
 const KV_QUOTE_REVIEW='KV_QUOTE_UNCLOSED';
 const DOCKER_INCOMPLETE='FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM';
+const TRUNCATED_CSV='FRAMING_TRUNCATED_CSV';
 function hasIncompleteCefHeader(preview:MultiPassSourcePreview):boolean{
   return /(?:^|\+)CEF(?:_|$)/i.test(preview.syntax)&&preview.issues.includes('STRUCTURED_HEADER_INCOMPLETE');
 }
@@ -124,7 +125,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     SCHEMA_ROW_INVALID:'This data row does not match the declared column structure. Check its field count and quoting; the source was not discarded.',
     SCHEMA_ROW_WITHOUT_VALID_HEADER:'The data line has no complete valid declared field header. Keep the source and review the format.',
     FRAMING_MULTILINE_CSV_REVIEW:'Quoted CSV content crosses physical lines. Parser Studio kept the complete logical source record, but native CSV parser creation with embedded line breaks is not verified.',
-    FRAMING_TRUNCATED_CSV:'A CSV quoted field did not close. Review the original exporter quotation before assigning any columns.',
+    [TRUNCATED_CSV]:'A CSV quoted field did not close. Review the original exporter quotation before assigning any columns.',
     FRAMING_CSV_BOUNDARY_LIMIT:'CSV quotation exceeded the bounded record limit. Export smaller samples or split the source manually without inventing field boundaries.',
     KV_QUOTE_UNCLOSED:'A quoted key/value field is not closed, so the rest of the event cannot be trusted as normal key/value data.',
     STRUCTURED_HEADER_INCOMPLETE:'The structured event header is incomplete. Check its fields and separators against the exporter format before continuing.',
@@ -271,7 +272,12 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     label:'Export Windows Event logs as JSON',
     text:'Parser Studio does not safely extract Windows Event XML. Export the same events as JSON, then paste them into Auto Parser. ChatGPT Assisted Parser can explain the conversion after you remove private identifiers; it cannot verify XML import here.',
   };
-  if(issues.includes('FRAMING_MULTILINE_CSV')||issues.includes('FRAMING_TRUNCATED_CSV')||issues.includes('FRAMING_CSV_BOUNDARY_LIMIT'))return {
+  if(preview.issues.includes(TRUNCATED_CSV))return {
+    kind:'source',
+    label:'Export a complete CSV sample',
+    text:'Export these records again with every quoted field closed. A line break inside an unfinished field does not tell us where the next record starts. The original was not changed.',
+  };
+  if(issues.includes('FRAMING_MULTILINE_CSV')||issues.includes('FRAMING_CSV_BOUNDARY_LIMIT'))return {
     kind:'assisted',
     label:'Review the CSV record boundary and closing quotes',
     text:'The log record contains a quoted line break or unfinished quote. Its bytes were preserved but the native DRAFT compiler does not support this multi-line CSV input. Export one event per line or correct the quoting, then re-analyze before entering field names.',
@@ -416,7 +422,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&!kvQuoteReview&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&!kvQuoteReview&&!current.event.preview.issues.includes(TRUNCATED_CSV)&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{

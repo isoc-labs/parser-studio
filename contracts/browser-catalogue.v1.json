@@ -588,6 +588,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/csv-truncated-recovery.spec.ts",
+      "title": "truncated CSV asks for a fresh export without inventing a row boundary",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/csv-semicolon-typed-output.spec.ts",
       "title": "reviewed semicolon CSV preserves quoted punctuation and never guesses a locale-specific port",
       "disposition": "REQUIRED"
