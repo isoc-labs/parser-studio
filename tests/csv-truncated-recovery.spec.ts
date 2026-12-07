@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {test,expect,type Page} from '@playwright/test';
+import {enterSyntheticParserIdentity} from './support/parserIdentity';
 import type {MultiPassBatchPreview} from '../src/guided/multipassPreviewClient';
 
 const header='id,action,detail';
@@ -55,7 +56,9 @@ test('truncated CSV asks for a fresh export without inventing a row boundary',as
 });
 
 test('uploaded CRLF CSV preserves an ambiguous tail and recovers exact complete record boundaries',async({page})=>{
+ test.setTimeout(80000);
  await page.goto('/');
+ await enterSyntheticParserIdentity(page);
  const crlf=(text:string)=>text.replaceAll('\n','\r\n');
  const tail=crlf(incomplete);
  const damaged=await analyze(page,header+'\r\n'+tail,'damaged-export.csv');
@@ -81,4 +84,24 @@ test('uploaded CRLF CSV preserves an ambiguous tail and recovers exact complete 
  expect(complete.batch.events.every(event=>!event.preview.issues.includes('FRAMING_TRUNCATED_CSV'))).toBe(true);
  await expect(page.getByRole('button',{name:'Review Fields',exact:true}).last()).toBeDisabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+ // Exporter configured for one physical line per record, omitting the separate column header.
+ const singleLineRows=['1,deny,"검토 시작 이어진 내용"','2,allow,normal'];
+ const singleLine=await analyze(page,singleLineRows.join('\r\n'),'single-line-export.csv');
+ expect(singleLine.batch.eventCount).toBe(2);
+ expect(singleLine.batch.events.map(event=>
+  singleLine.blob.subarray(event.startByte,event.endByte).toString())).toEqual(singleLineRows);
+ const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+ await expect(inspector).not.toContainText('Export a complete CSV sample');
+ const csv=page.getByLabel('Review CSV column names');
+ await csv.getByLabel('Reviewed CSV data separator').selectOption(',');
+ await expect(csv).toContainText('3 consistent columns detected');
+ await expect(review).toBeDisabled();
+ await csv.getByLabel('Reviewed CSV column names').fill(header);
+ await csv.getByRole('button',{name:'I Confirm These CSV Column Names'}).click();
+ await expect(review).toBeEnabled({timeout:20000});
+ await review.click();
+ await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+ await expect(page.getByLabel('Sample output check')).toContainText('Parsing complete: 2 / 2 events');
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+
 });
