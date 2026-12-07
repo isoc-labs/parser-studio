@@ -168,3 +168,58 @@ test('Assisted excludes reused logs from independent evidence before allowing fr
  await page.getByLabel('Approve tested ChatGPT fix').check();
  await expect(apply).toBeEnabled();
 });
+
+test('Assisted required output edits invalidate an in-flight file request without discarding test evidence',async({page})=>{
+ test.setTimeout(95000);
+ await prepare(page);
+ await propose(page);
+ const tested=await testHoldout(page,independent);
+ await expect(tested).toContainText('Overall test: PASS');
+ await requireTime(page);
+ const originalCheck=page.getByLabel('Original sample output check');
+ const additionalCheck=page.getByLabel('Additional sample output check');
+ const approval=page.getByLabel('Approve tested ChatGPT fix');
+ const apply=page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true});
+ const created=page.getByLabel('ChatGPT created parser files');
+ const url='**/api/v1/parser-pairs/generate';
+ const isGenerate=(method:string,requestUrl:string)=>method==='POST'&&requestUrl.endsWith('/api/v1/parser-pairs/generate');
+ let release=()=>{};
+ const held=new Promise<void>(resolve=>{release=resolve;});
+ const pause=async(route:import('@playwright/test').Route)=>{await held;await route.continue();};
+ await page.route(url,pause);
+
+ await approval.check();
+ const request=page.waitForRequest(r=>isGenerate(r.method(),r.url()));
+ const response=page.waitForResponse(r=>isGenerate(r.request().method(),r.url()));
+ try{
+   await apply.click();
+   await request;
+   await expect(page.getByRole('button',{name:'Creating parser files…',exact:true})).toBeDisabled();
+   await originalCheck.getByLabel('Required Stellar field').fill('srcip');
+   await originalCheck.getByRole('button',{name:'Add required field',exact:true}).click();
+   await expect(approval).not.toBeChecked();
+   await expect(originalCheck).toContainText('srcip · 0 / 2 events');
+   await expect(additionalCheck).toContainText('srcip · 0 / 2 events');
+   await expect(originalCheck).toContainText('timestamp · 2 / 2 events');
+   await expect(tested).toContainText('Evidence level: INDEPENDENT EXAMPLES');
+   await expect(apply).toBeDisabled();
+ }finally{
+   release();
+ }
+ const finished=await response;
+ expect(finished.ok()).toBe(true);
+ await finished.finished();
+ await expect(created).toHaveCount(0);
+ await expect(apply).toBeDisabled();
+
+ await page.unroute(url,pause);
+ await originalCheck.getByRole('button',{name:'Remove required srcip',exact:true}).click();
+ await expect(tested).toContainText('Overall test: PASS');
+ await expect(approval).not.toBeChecked();
+ await expect(apply).toBeDisabled();
+ await approval.check();
+ const secondRequest=page.waitForRequest(r=>isGenerate(r.method(),r.url()));
+ await apply.click();
+ await secondRequest;
+ await expect(created).toContainText('Stellar Cyber target behavior remains NOT VERIFIED');
+});

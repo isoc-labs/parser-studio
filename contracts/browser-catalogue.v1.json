@@ -4,6 +4,11 @@
   "cases": [
     {
       "file": "tests/assisted-timestamp-evidence.spec.ts",
+      "title": "Assisted required output edits invalidate an in-flight file request without discarding test evidence",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/assisted-timestamp-evidence.spec.ts",
       "title": "Assisted timestamp output reports a zone-less holdout separately and never recommends support for a type error",
       "disposition": "REQUIRED"
     },
