@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/object-storage-size.spec.ts",
+      "title": "Object storage logs count a zero-byte object without using transferred bytes as size",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/postgresql-backend-pid.spec.ts",
       "title": "PostgreSQL JSON logs never substitute the leader PID for an absent backend PID",
       "disposition": "REQUIRED"
