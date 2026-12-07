@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/audit-forwarded-hostname.spec.ts",
+      "title": "Forwarded Linux audit logs never use a collector hostname as the audited host",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/federated-sign-in-decision.spec.ts",
       "title": "Federated sign-in logs keep successful web delivery separate from the authentication decision",
       "disposition": "REQUIRED"
