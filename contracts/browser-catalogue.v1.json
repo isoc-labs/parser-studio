@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/endpoint-executed-response.spec.ts",
+      "title": "Endpoint protection logs do not treat a requested quarantine as an executed response",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/object-access-mask.spec.ts",
       "title": "Object access logs keep denied zero rights distinct from unrecorded granted rights",
       "disposition": "REQUIRED"
