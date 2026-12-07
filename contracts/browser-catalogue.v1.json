@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/csv-truncated-recovery.spec.ts",
+      "title": "uploaded CRLF CSV preserves an ambiguous tail and recovers exact complete record boundaries",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/flow-receive-delta.spec.ts",
       "title": "Flow export keeps a receive-byte delta separate from the cumulative receive count",
       "disposition": "REQUIRED"
