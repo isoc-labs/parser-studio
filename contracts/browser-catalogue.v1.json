@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/fim-rename-path.spec.ts",
+      "title": "File rename logs never use the former path when the destination path is missing",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/object-storage-size.spec.ts",
       "title": "Object storage logs count a zero-byte object without using transferred bytes as size",
       "disposition": "REQUIRED"
