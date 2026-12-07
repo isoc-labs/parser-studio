@@ -37,6 +37,13 @@ describe('the readable events of a sample',()=>{
       .toBe('1 × RFC 3164 Syslog with a key=value body that could not be read, 1 × unrecognized format');
   });
 
+  it('keeps physical line numbers even with blank lines and repeated retained events',()=>{
+    const found=split([FREE,'','',KV(1),UNCLOSED,'',KV(1)]);
+    expect(found!.source).toBe([KV(1),KV(1)].join('\n'));
+    expect(found!.sourceLines).toEqual([4,7]);
+    expect(found!.excluded.flatMap(group=>group.events)).toEqual([1,3]);
+  });
+
   it('do not include an event that was only partly read',()=>{
     const found=split([KV(1),LOST_PAIR,KV(2)]);
     expect(found!.source).toBe([KV(1),KV(2)].join('\n'));

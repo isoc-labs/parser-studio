@@ -45,13 +45,16 @@ function EventTypeScopedMappingReview(props:Props){
     const projectedSuite=preview(source,projected);
     // The scoped preview joins this family's records and therefore renumbers physical lines.
     // Keep source evidence in whole-sample coordinates only when the records line up exactly.
-    const sourceLines=projectedSuite.events.map((event,index)=>{
+    const originalLines=props.requiredOutputSourceLines;
+    const sourceLines=props.excludedOriginalEvents&&!originalLines?undefined:projectedSuite.events.map((event,index)=>{
       const originalIndex=active.records[index];
       const record=originalIndex===undefined?undefined:suite.events[originalIndex];
-      return projectedSuite.events.length===active.records.length&&record?.raw===event.raw?record.line:undefined;
+      if(originalIndex===undefined||projectedSuite.events.length!==active.records.length||record?.raw!==event.raw)
+        return undefined;
+      return originalLines?originalLines[originalIndex]:record.line;
     });
     return {draft:projected,source,suite:projectedSuite,sourceLines};
-  },[draft,suite,active,held]);
+  },[draft,suite,active,held,props.requiredOutputSourceLines,props.excludedOriginalEvents]);
   if(!active||!scoped)return <NormalizationMappingReview {...props}/>;
   const pendingChange=Boolean(held&&held.base===draft&&held.type===active.name);
   const scopedSetDraft:Dispatch<SetStateAction<ParserDraft>>=next=>{
@@ -91,7 +94,7 @@ function EventTypeScopedMappingReview(props:Props){
       {notice&&<p role="alert" aria-label="Event type mapping refusal">{notice}</p>}
     </section>
     {commonGoals.length>0&&<RequiredOutputReview label="All event types output check" suite={suite} fields={commonGoals}
-      pending={props.pending} excludedOriginalEvents={props.excludedOriginalEvents}
+      pending={props.pending} excludedOriginalEvents={props.excludedOriginalEvents} sourceLines={props.requiredOutputSourceLines}
       onChange={fields=>setGoals(old=>({...old,[ALL_OUTPUT_SCOPE]:fields}))}/>}
     <NormalizationMappingReview {...props} outputGoals={goals} setOutputGoals={setGoals}
       outputScope={outputScopeForType(active.name)} outputScopeBlocked={otherScopeBlocked} key={active.name} draft={scoped.draft} setDraft={scopedSetDraft}

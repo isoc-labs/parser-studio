@@ -81,7 +81,9 @@ test('mixed KV JSON CEF goal stays scoped across type switches',async({page})=>{
 test('readable RFC5424 subset keeps the original coverage and the recovery action',async({page})=>{
   test.setTimeout(120000);
   const line=(version:number,n:number)=>'<165>'+version+' 2026-11-13T10:00:0'+n+'Z edge fw 122 ID122 - srcip=10.1.1.'+n+' dstip=203.0.113.9 srcport=1001 dstport=443 action=allow';
-  await analyze(page,[line(1,1),line(2,2),line(12,3)].join('\n'));
+  const good=line(1,1).replace(' dstport=443','');
+  const original=[line(2,2),'','',good,line(12,3)].join('\n');
+  await analyze(page,original);
   const offer=page.getByLabel('Readable events',{exact:true});
   await expect(offer).toContainText('1 of 3 events were read completely');
   await offer.getByRole('button',{name:'Continue with readable events'}).click();
@@ -94,6 +96,16 @@ test('readable RFC5424 subset keeps the original coverage and the recovery actio
   await expect(verdict).toContainText('Selected sample parsed: 1 / 1 events');
   await expect(verdict).toContainText('2 original events excluded.');
   await expect(verdict).not.toContainText('Parsing complete');
+  await verdict.getByLabel('Required Stellar field').fill('dstport');
+  await verdict.getByRole('button',{name:'Add required field',exact:true}).click();
+  await expect(verdict).toContainText('dstport · 0 / 1 events');
+  await verdict.getByRole('button',{name:'Review dstport in event 1',exact:true}).click();
+  const evidence=verdict.getByLabel('Missing output example');
+  await evidence.getByText('Compare original and output',{exact:true}).click();
+  await expect(evidence.locator('pre').first()).toHaveText(good);
+  await expect(evidence).toContainText('Original sample line 4');
+  await expect(page.getByLabel('Map Fields stage').getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+  await verdict.getByRole('button',{name:'Remove required dstport',exact:true}).click();
   await page.getByLabel('Map Fields stage').getByRole('button',{name:'Create Parser',exact:true}).click();
   await page.getByRole('button',{name:'Create Parser Files',exact:true}).click();
   const files=page.getByLabel('Generated parser files');
@@ -102,7 +114,7 @@ test('readable RFC5424 subset keeps the original coverage and the recovery actio
   await expect(files).toContainText('2 original events were excluded and are not covered by this draft.');
   await expect(files).toContainText('Native runtime and Stellar target verification are separate');
   await banner.getByRole('button',{name:'Return to all 3 logs'}).click();
-  await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue([line(1,1),line(2,2),line(12,3)].join('\n'));
+  await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue(original);
   await page.getByRole('navigation',{name:'Auto Parser steps'}).getByRole('button',{name:/Create Parser/}).click();
   await expect(page.getByLabel('Add Logs stage')).toBeVisible();
   await expect(files).toHaveCount(0);

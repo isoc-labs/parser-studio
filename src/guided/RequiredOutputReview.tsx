@@ -59,6 +59,7 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
   const focused=example&&output.some(row=>row.field===example.field&&row.missing.includes(example.index))
     ?events[example.index]:undefined;
   const sourceLine=example&&(sourceLines?sourceLines[example.index]:focused?.line);
+  const hasOriginalLine=excludedOriginalEvents>0&&Boolean(sourceLines);
   function add(){
     if(!onChange||!entry?.mappable||fields.includes(entry.name)||fields.length>=8)return;
     onChange([...fields,entry.name]);
@@ -87,7 +88,8 @@ export default function RequiredOutputReview({suite,fields,onChange,pending=fals
     </div>
     {!pending&&focused&&example&&<section aria-label="Missing output example">
       <strong>{example.field} · event {example.index+1}</strong>
-      {typeof sourceLine==='number'&&sourceLine!==example.index+1&&<small> · Sample line {sourceLine}</small>}
+      {typeof sourceLine==='number'&&(hasOriginalLine||sourceLine!==example.index+1)&&
+        <small> · {hasOriginalLine?'Original sample line':'Sample line'} {sourceLine}</small>}
       {focused.vendorOutputPaths?.includes(example.field)
         ?<p>A same-named value is preserved as a vendor field, not a Stellar standard field. Review its mapping.</p>
         :<p>Not emitted as a Stellar standard field. Check the original: if the value is present, review its mapping. If it is absent, add a representative example.</p>}

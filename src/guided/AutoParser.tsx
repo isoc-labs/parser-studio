@@ -85,6 +85,7 @@ type ParserSetOrigin={
  fingerprint:string;groupCount:number;groupSource:string;
  /** Set when the subset is the readable events of the sample: the events left out, by kind. */
  excluded?:ExcludedEvents[];
+ sourceLines?:number[];
 };
 type MultiPassReview={raw:string;events:Array<{startByte:number;endByte:number;preview:MultiPassSourcePreview}>;metadataLines?:number;transportFramingParts?:number};
 function download(filename:string,content:string|ArrayBuffer,binary=false){
@@ -402,6 +403,13 @@ export default function AutoParser({
  const currentPair=!requiredOutputMissing&&pair?.key===identity?pair.value:null;
  const originalSubset=parserSetOrigin?.excluded&&parserSetOrigin.groupSource===sample?parserSetOrigin:null;
  const originalExcluded=originalSubset?originalSubset.sourceCount-originalSubset.groupCount:0;
+ const originalRequiredSourceLines=useMemo(()=>{
+   const lines=originalSubset?.sourceLines;
+   if(!lines||!suite||lines.length!==suite.events.length)return undefined;
+   const records=splitEvents(originalSubset.groupSource,'single-line',MAX_EVENTS+1);
+   return records.length===lines.length&&records.every((record,i)=>
+     suite.events[i]?.raw===record.raw&&suite.events[i]?.line===record.line)?lines:undefined;
+ },[originalSubset,suite]);
  const currentEvidence=!requiredOutputMissing&&evidence?.key===identity?evidence:null;
  const currentStructural=structural?.key===identity?structural.value:null;
  const parserSetCandidates=currentStructural?.status==='CANDIDATES'?
@@ -642,7 +650,8 @@ export default function AutoParser({
  function continueWithReadableEvents(){
    if(parserSetOrigin||busy||pending||!readable)return;
    const origin:ParserSetOrigin={source:sample,datasetName,sourceCount:readable.total,draft,
-     fingerprint:'readable-events',groupCount:readable.count,groupSource:readable.source,excluded:readable.excluded};
+     fingerprint:'readable-events',groupCount:readable.count,groupSource:readable.source,excluded:readable.excluded,
+     sourceLines:readable.sourceLines};
    parserSetOriginRef.current=origin;setParserSetOrigin(origin);
    setSample(readable.source);
    if(readable.candidate)setDraft(readable.candidate);
@@ -1289,7 +1298,7 @@ export default function AutoParser({
      {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={setOutputGoals}
        draft={draft} setDraft={setDraft} suite={suite}
        originalRawSample={sample}
-       excludedOriginalEvents={parserSetOrigin?.excluded?parserSetOrigin.sourceCount-parserSetOrigin.groupCount:0}
+       excludedOriginalEvents={originalExcluded} requiredOutputSourceLines={originalRequiredSourceLines}
        multipassSourceSample={multiPass?.raw}
        multipassResiduals={multiPass?.raw===sample?multiPass.events.map(event=>event.preview.residuals):undefined}
        multipassRawEvents={multiPass?.raw===sample?multiPass.events.map(event=>sourceTextForByteRange(multiPass.raw,event.startByte,event.endByte)??''):undefined}
