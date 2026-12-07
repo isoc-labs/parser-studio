@@ -36,7 +36,7 @@ test('truncated CSV asks for a fresh export without inventing a row boundary',as
  expect(frame.preview.issues).toContain('FRAMING_TRUNCATED_CSV');
  const inspector=page.getByLabel('Parse problem inspector');
  const problem=inspector.getByLabel('Problem event');
- if(await problem.count())await problem.selectOption({label:await problem.locator('option').filter({hasText:'Event 2'}).innerText()});
+ await expect(problem.locator('option:checked')).toContainText('Event 2');
  await expect(inspector).toContainText('A CSV quoted field did not close');
  await expect(inspector).toContainText('Export a complete CSV sample');
  await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
@@ -64,9 +64,14 @@ test('uploaded CRLF CSV preserves an ambiguous tail and recovers exact complete 
  expect(damaged.blob.subarray(bad.startByte,bad.endByte).toString()).toBe(tail);
  expect(bad.preview.issues).toContain('FRAMING_TRUNCATED_CSV');
  const inspector=page.getByLabel('Parse problem inspector');
- await inspector.getByLabel('Problem event').selectOption({label:await inspector.getByLabel('Problem event').locator('option').filter({hasText:'Event 2'}).innerText()});
+ await expect(inspector.getByLabel('Problem event').locator('option:checked')).toContainText('Event 2');
  await expect(inspector).toContainText('Export a complete CSV sample');
  await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+ const problem=inspector.getByLabel('Problem event');
+ await problem.selectOption({label:await problem.locator('option').filter({hasText:'Event 1'}).innerText()});
+ await expect(inspector).toContainText('Original event 1');
+ await problem.selectOption({label:await problem.locator('option').filter({hasText:'Event 2'}).innerText()});
+ await expect(inspector).toContainText('Export a complete CSV sample');
  const rows=repaired.map(crlf);
  const complete=await analyze(page,[header,...rows].join('\r\n'),'complete-export.csv');
  expect(complete.batch.eventCount).toBe(3);

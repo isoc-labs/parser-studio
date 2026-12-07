@@ -384,7 +384,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   resolvedByReviewedCandidate=false,metadataLineCount=0,compilerBlockedReason,mixedNamedFileMarker=false,parserRuleReviewRequired=false,parserRuleReviewEventIndexes,
   csvReviewRequired=false,csvConsistentShapeAvailable=true,neutralCsvColumnCount,onUseNeutralCsvColumns,protectedSourceValuesByEvent,
   protectedResidualTextByEvent,protectedResidualRegionsByEvent,readableEventsOffered=false}:Props){
-  const [selected,setSelected]=useState(0);
+  const [selected,setSelected]=useState<number|null>(null);
   const [promptOpen,setPromptOpen]=useState(false);
   const [promptText,setPromptText]=useState('');
   const [promptBusy,setPromptBusy]=useState(false);
@@ -404,7 +404,13 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const problems=resolvedByReviewedCandidate?[]:parserRuleReviewRequired
     ?ruleReviewProblems
     :events.map((event,index)=>({event,index})).filter(x=>x.event.preview.status!=='SOURCE_PARSED');
-  const current=problems[selected]??problems[0]??null;
+  // A known truncated CSV needs a fresh export, before reviewing uncertain column names.
+  const truncatedCsvIndex=parserRuleReviewRequired?-1:problems.findIndex(
+    ({event})=>event.preview.issues.includes(TRUNCATED_CSV),
+  );
+  const defaultProblem=truncatedCsvIndex<0?0:truncatedCsvIndex;
+  const activeProblem=selected!==null&&problems[selected]?selected:defaultProblem;
+  const current=problems[activeProblem]??null;
   const raw=current?eventRaw(source,current.event):'';
   const jsonKeyReview=Boolean(current?.event.preview.issues.includes(JSON_KEY_REVIEW));
   const jsonCharacterReview=Boolean(current?.event.preview.issues.includes(JSON_CHARACTER_REVIEW));
@@ -508,7 +514,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     </p>}
     {current&&<div className="beginner-problem" aria-label="Parse problem inspector">
       {problems.length>1&&<label>Problem to review
-        <select aria-label="Problem event" value={selected} onChange={e=>{
+        <select aria-label="Problem event" value={activeProblem} onChange={e=>{
           // A delayed prompt for the previous problem must not reopen under this event.
           promptRevision.current++;
           setSelected(Number(e.target.value));setPromptOpen(false);setPromptText('');setCopyStatus('');setPromptBusy(false);
