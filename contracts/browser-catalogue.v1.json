@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/flow-receive-delta.spec.ts",
+      "title": "Flow export keeps a receive-byte delta separate from the cumulative receive count",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/audit-forwarded-hostname.spec.ts",
       "title": "Forwarded Linux audit logs never use a collector hostname as the audited host",
       "disposition": "REQUIRED"
