@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/required-output-timestamp.spec.ts",
+      "title": "Delayed audit delivery does not replace a missing event timestamp with collection time",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/wireless-station-mac.spec.ts",
       "title": "Wireless association logs do not substitute the access point MAC for a missing station MAC",
       "disposition": "REQUIRED"

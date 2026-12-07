@@ -97,3 +97,45 @@ test('RFC3164 header clock remains source text and does not satisfy a required t
  await page.getByRole('button',{name:'Create Parser Files',exact:true}).click();
  await expect(page.getByLabel('Generated parser files')).toContainText('Parser files created successfully');
 });
+
+test('Delayed audit delivery does not replace a missing event timestamp with collection time',async({page})=>{
+ test.setTimeout(75000);
+ const records=[
+   {occurredAt:'2026-12-04T08:15:30+09:00',collectorReceivedAt:'2026-12-04T00:20:00Z',note:'지연 수신'},
+   {occurredAt:'2026-12-04T08:16:21+09:00',collectorReceivedAt:'2026-12-04T00:20:01Z',note:'동일 배치'},
+   {collectorReceivedAt:'2026-12-04T00:20:02Z',note:'발생 시간 없음'},
+ ];
+ const lines=records.map(record=>JSON.stringify({...record,service:'audit-forwarder'}));
+ const batch=await inspect(page,lines);
+ for(const [index,event] of batch.events.entries()){
+   expect(event.preview.fields).toMatchObject(records[index]!);
+   const bytes=Buffer.from(lines[index]!);
+   const span=event.preview.spans.find(item=>item.path==='collectorReceivedAt')!;
+   expect(bytes.subarray(span.startByte,span.endByte).toString()).toBe(JSON.stringify(records[index]!.collectorReceivedAt));
+ }
+ expect(batch.events[2]?.preview.fields).not.toHaveProperty('occurredAt');
+ const {map,check}=await openMap(page);
+ await expect(check).toContainText('Parsing complete: 3 / 3 events');
+ const row=map.getByLabel('Field mapping editor').locator('article[data-source-path="occurredAt"]');
+ if(await row.count()===0){
+   const source=map.getByLabel('Source fields');
+   await source.getByRole('button',{name:'occurredAt',exact:true}).click();
+   await source.getByRole('button',{name:'Keep as vendor field'}).click();
+ }
+ const vendor=map.locator('details.normalization-vendor-list');
+ if(await vendor.count()&&!await row.isVisible())await vendor.locator('summary').click();
+ await row.locator('input[aria-label^="Stellar field"]').fill('timestamp');
+ await expect(check).toContainText('timestamp · 2 / 3 events');
+ const output=map.locator('.normalization-full-preview pre').nth(2);
+ const expected=['2026-12-03T23:15:30.000Z','2026-12-03T23:16:21.000Z',undefined];
+ for(const [index,time] of expected.entries()){
+   await map.getByLabel('Normalization review event').selectOption({index});
+   await expect.poll(async()=>JSON.parse((await output.textContent())??'{}').timestamp).toBe(time);
+ }
+ await check.getByRole('button',{name:'Review timestamp in event 3',exact:true}).click();
+ const missing=check.getByLabel('Missing output example');
+ await missing.getByText('Compare original and output',{exact:true}).click();
+ await expect(missing.locator('pre').first()).toHaveText(lines[2]!);
+ await expect(missing.locator('pre').last()).not.toContainText('"timestamp"');
+ await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+});
