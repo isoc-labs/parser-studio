@@ -141,10 +141,13 @@ test('Assisted excludes reused logs from independent evidence before allowing fr
  await page.getByLabel('Approve sample-only draft').check();
  await expect(apply).toBeEnabled();
  const [first,second]=original.split('\n');
+ const [fresh]=independent.split('\n');
  const cases=[
    [original,'same as the original sample'],
    [[second,first,second].join('\n'),'same as the original sample'],
    [[first,independent].join('\n'),'1 additional example(s) also appear in the original sample'],
+   [['   '+first+'  ',independent.replaceAll('\n','\r\n')].join('\r\n'),'1 additional example(s) also appear in the original sample'],
+   [[fresh,'   '+fresh+'  ',fresh].join('\r\n'),'Add at least 2 different additional examples; 1 unique example(s) were supplied.'],
  ];
  for(const [logs,reason] of cases){
    await page.getByLabel('Additional ChatGPT test logs').fill(logs);
