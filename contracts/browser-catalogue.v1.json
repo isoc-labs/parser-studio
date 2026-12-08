@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/icmp-observed-message.spec.ts",
+      "title": "ICMP audit distinguishes observed message types from synthetic check expectations",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/switch-observed-vlan.spec.ts",
       "title": "switch log review distinguishes an observed VLAN tag from a configured port VLAN",
       "disposition": "REQUIRED"
