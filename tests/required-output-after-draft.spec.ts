@@ -50,6 +50,10 @@ test('adding a missing required field blocks access to a previously generated dr
   await verdict.getByRole('button',{name:'Remove required dstip',exact:true}).click();
   await expect(next).toBeEnabled();
   await next.click();
+  // The currently required srcip must be checked in a new final run;
+  // removing the missing dstip must not restore the old, unchecked draft.
+  await expect(files).toHaveCount(0);
+  await expect(page.getByLabel('Auto Parser test evidence')).toHaveCount(0);
   await generate.click();
   await expect(files).toContainText('Parser files created successfully');
   await expect(files).toContainText('Native runtime and Stellar target verification are separate');

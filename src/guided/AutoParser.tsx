@@ -382,6 +382,11 @@ export default function AutoParser({
    sample,multiPass?.raw===sample?multiPass:null),[sample,multiPass]);
  const outputTypeNames=draft.eventProfiles?.variants.map(variant=>variant.name)??[];
  const requiredOutputMissing=hasMissingDraftOutput(suite,outputGoals,outputTypeNames);
+ const changeOutputGoals:Dispatch<SetStateAction<OutputGoals>>=update=>{
+   // Required output changes revoke final-test evidence without redoing parsing.
+   epoch.current++;setEvidence(null);setPair(null);setBusy(false);
+   setOutputGoals(update);
+ };
  function navigateToStep(target:0|1|2|3){
    if(target===0){setNavigationHint('');setStep(0);return;}
    if(!currentReview){
@@ -1295,7 +1300,7 @@ export default function AutoParser({
          </button>
        </div>
      </section>}
-     {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={setOutputGoals}
+     {step===2&&<EventTypeMappingReview outputGoals={outputGoals} setOutputGoals={changeOutputGoals}
        draft={draft} setDraft={setDraft} suite={suite}
        originalRawSample={sample}
        excludedOriginalEvents={originalExcluded} requiredOutputSourceLines={originalRequiredSourceLines}
