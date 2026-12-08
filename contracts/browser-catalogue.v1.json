@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/proxy-upstream-processing-time.spec.ts",
+      "title": "proxy timing review keeps upstream processing separate from total request time",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/firewall-matched-policy.spec.ts",
       "title": "firewall review counts the matched policy and never the configured default",
       "disposition": "REQUIRED"
