@@ -554,6 +554,11 @@
     },
     {
       "file": "tests/required-output-after-draft.spec.ts",
+      "title": "editing required output cancels a pending Auto Parser draft without rerunning source analysis",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/required-output-after-draft.spec.ts",
       "title": "adding a missing required field blocks access to a previously generated draft",
       "disposition": "REQUIRED"
     },

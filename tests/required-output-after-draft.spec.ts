@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Route} from '@playwright/test';
 import {enterSyntheticParserIdentity} from './support/parserIdentity';
 
 test('adding a missing required field blocks access to a previously generated draft',async({page})=>{
@@ -202,4 +202,80 @@ test('new parser starts without the previous parser required fields',async({page
   await expect(verdict).toContainText('No required fields selected');
   await expect(verdict).not.toContainText('dstip · 1 / 2 events');
   await expect(next).toBeEnabled();
+});
+
+test('editing required output cancels a pending Auto Parser draft without rerunning source analysis',async({page})=>{
+  test.setTimeout(85000);
+  const raw=[
+    {srcip:'192.0.2.81',dstip:'198.51.100.81',action:'allow',message:'최종 시험'},
+    {srcip:'192.0.2.82',action:'deny',message:'목적지 없음'},
+  ].map(row=>JSON.stringify(row)).join('\n');
+  await page.goto('/');
+  await enterSyntheticParserIdentity(page);
+  const previews:string[]=[];
+  page.on('request',request=>{
+    if(request.method()==='POST'&&request.url().endsWith('/api/v1/multipass/preview-batch'))
+      previews.push(request.postDataJSON().raw);
+  });
+  await page.getByLabel('Auto Parser raw logs').fill(raw);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  await page.getByRole('button',{name:'Review Fields',exact:true}).last().click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const verdict=map.getByLabel('Sample output check');
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  await expect(verdict).toContainText('Parsing complete: 2 / 2 events');
+  await next.click();
+  const generate=page.getByRole('button',{name:'Create Parser Files',exact:true});
+  const files=page.getByLabel('Generated parser files');
+  const evidence=page.getByLabel('Auto Parser test evidence');
+  const endpoint='/api/v1/parser-pairs/generate';
+  const matcher='**'+endpoint;
+  let release=()=>{};
+  let upstreamResolved:(ok:boolean)=>void=()=>{};
+  const upstream=new Promise<boolean>(resolve=>{upstreamResolved=resolve;});
+  const hold=new Promise<void>(resolve=>{release=resolve;});
+  const pause=async(route:Route)=>{
+    const actual=await route.fetch();
+    upstreamResolved(actual.ok());
+    await hold;
+    await route.fulfill({response:actual});
+  };
+  await page.route(matcher,pause,{times:1});
+  const isGenerate=(method:string,url:string)=>method==='POST'&&url.endsWith(endpoint);
+  const first=page.waitForResponse(response=>isGenerate(response.request().method(),response.url()));
+  try{
+    await generate.click();
+    expect(await upstream).toBe(true);
+    await expect(generate).toBeDisabled();
+    await page.getByRole('navigation',{name:'Auto Parser steps'}).getByRole('button',{name:/Map Fields/}).click();
+    await verdict.getByText('Choose required fields',{exact:true}).click();
+    const input=verdict.getByLabel('Required Stellar field');
+    const add=verdict.getByRole('button',{name:'Add required field',exact:true});
+    await input.fill('dstip');
+    await add.click();
+    await expect(verdict).toContainText('dstip · 1 / 2 events');
+    await expect(next).toBeDisabled();
+    await input.fill('srcip');
+    await add.click();
+    await expect(verdict).toContainText('srcip · 2 / 2 events');
+    await verdict.getByRole('button',{name:'Remove required dstip',exact:true}).click();
+    await next.click();
+    // The stale response is still held at this point, but must no longer block a new final test.
+    await expect(generate).toBeEnabled();
+    await expect(files).toHaveCount(0);
+  }finally{
+    release();
+  }
+  const previous=await first;
+  expect(previous.ok()).toBe(true);
+  expect(await previous.finished()).toBeNull();
+  await expect(files).toHaveCount(0);
+  await expect(evidence).toHaveCount(0);
+  const fresh=page.waitForResponse(response=>isGenerate(response.request().method(),response.url()));
+  await generate.click();
+  expect((await fresh).ok()).toBe(true);
+  await expect(files).toContainText('Parser files created successfully');
+  await expect(files).toContainText('Native runtime and Stellar target verification are separate');
+  expect(previews).toEqual([raw]);
 });
