@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/login-observed-method.spec.ts",
+      "title": "identity audit keeps the method used at login separate from the method requested",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/destination-hostname-evidence.spec.ts",
       "title": "destination hostname review separates reverse DNS from a TLS client name",
       "disposition": "REQUIRED"
