@@ -7,9 +7,18 @@ const wrap=(row:number,note:string)=>'<165>1 2026-11-26T09:11:0'+row+
   'Z gw-'+row+' security 12 E'+row+' - LEEF:2.0|Example|Policy|1|'+(100+row)+
   '|^|src=192.0.2.'+(60+row)+(row===1?'^dst=198.51.100.24':'')+'^action=allow^note='+note;
 
-test('wrapped multilingual LEEF keeps source spans and identifies a missing output',async({page})=>{
+const explicitTabTitle='wrapped LEEF with a declared TAB ignores caret-shaped destination text inside a note';
+for(const mode of ['caret','tab'] as const){
+const title=mode==='caret'?'wrapped multilingual LEEF keeps source spans and identifies a missing output':explicitTabTitle;
+test(title,async({page})=>{
   test.setTimeout(90000);
-  const lines=[wrap(1,notes[0]!),wrap(2,notes[1]!)];
+  const eventNotes=mode==='caret'?notes:[notes[0]!,notes[1]!+' ^dst=203.0.113.200'];
+  const lines=eventNotes.map((note,i)=>{
+    const template=wrap(i+1,'');
+    if(mode==='caret')return template+note;
+    const [prefix,extension]=template.split('|^|');
+    return prefix+'|0x09|'+extension!.replaceAll('^','\t')+note;
+  });
   const raw=lines.join('\r\n\r\n')+'\r\n';
   await page.goto('/');
   await enterSyntheticParserIdentity(page);
@@ -30,7 +39,7 @@ test('wrapped multilingual LEEF keeps source spans and identifies a missing outp
     expect(event.preview.status).toBe('SOURCE_PARSED');
     const written=event.preview.spans.find(s=>s.path==='note'||s.path.endsWith('.note'));
     expect(written).toBeDefined();
-    expect(data.subarray(event.startByte+written!.startByte,event.startByte+written!.endByte).toString()).toBe(notes[i]);
+    expect(data.subarray(event.startByte+written!.startByte,event.startByte+written!.endByte).toString()).toBe(eventNotes[i]);
   }
   const review=page.getByRole('button',{name:'Review Fields',exact:true});
   await expect(review).toBeEnabled({timeout:25000});
@@ -56,3 +65,4 @@ test('wrapped multilingual LEEF keeps source spans and identifies a missing outp
   await page.getByRole('button',{name:'Create Parser Files',exact:true}).click();
   await expect(page.getByLabel('Generated parser files')).toContainText('Parser files created successfully');
 });
+}
