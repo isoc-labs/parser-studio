@@ -14,6 +14,10 @@ async function analyze(page:Page,paste:string,file:string){
    name:'review.csv',mimeType:'text/csv',buffer:Buffer.from(file,'utf8'),
  });
  await expect(page.getByLabel('Log type sample 2')).toHaveValue(file.replace(/\r\n/g,'\n'));
+ return inspectNamedCsv(page,paste,file);
+}
+
+async function inspectNamedCsv(page:Page,paste:string,file:string){
  const waiting=page.waitForResponse(response=>response.ok()&&response.url().endsWith('/api/v1/multipass/preview-batch'));
  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
  const response=await waiting;
@@ -73,6 +77,25 @@ test('a quoted CSV record spanning pasted and uploaded named samples cannot qual
      .toContainText(name+': 0 events · 0 parsed · 0 partial · 0 raw-only · An event crossed a group boundary');
  }
  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+
+ const freshPaste='192.0.2.63,deny,"붙여넣기, 완료"';
+ const freshFile='192.0.2.74,allow,"파일, 독립 기록"';
+ await page.getByLabel('Log type sample 1').fill(freshPaste);
+ await page.getByLabel('Upload log type 2').setInputFiles({
+   name:'review-fresh.csv',mimeType:'text/csv',buffer:Buffer.from(freshFile+'\r\n','utf8'),
+ });
+ await expect(page.getByLabel('Log type sample 2')).toHaveValue(freshFile+'\n');
+ const fresh=await inspectNamedCsv(page,freshPaste,freshFile+'\r\n');
+ expect(fresh.batch.events).toHaveLength(2);
+ expect(fresh.batch.events[0]!.endByte).toBeLessThanOrEqual(fresh.boundary);
+ expect(fresh.batch.events[1]!.startByte).toBe(fresh.boundary);
+ expect(fresh.batch.events.map(item=>
+   fresh.bytes.subarray(item.startByte,item.endByte).toString('utf8'))).toEqual([freshPaste,freshFile]);
+ const named=page.getByLabel('Named log type samples');
+ await expect(named).not.toContainText('did not fit wholly within a named sample');
+ await expect(named.getByLabel('Log type entry 1').getByRole('status')).toContainText('Access CSV: 1 event');
+ await expect(named.getByLabel('Log type entry 2').getByRole('status')).toContainText('Review CSV: 1 event');
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
 
