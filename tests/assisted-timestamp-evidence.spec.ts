@@ -82,13 +82,16 @@ test('Assisted timestamp output reports a zone-less holdout separately and never
 test('Assisted timestamp approval expires when independent examples are edited',async({page})=>{
  test.setTimeout(85000);
  await page.addInitScript(()=>{
-   const control=window as Window&{holdNextPreview?:boolean;releasePreview?:()=>void};
+   const control=window as Window&{holdNextPreview?:boolean;releasePreview?:()=>void;heldPreviewSettled?:boolean};
    const RealWorker=window.Worker;
    window.Worker=class extends RealWorker{
      override postMessage(message:unknown){
        if(control.holdNextPreview){
          control.holdNextPreview=false;
-         control.releasePreview=()=>super.postMessage(message);
+         control.releasePreview=()=>{
+           this.addEventListener('message',()=>{control.heldPreviewSettled=true;},{once:true});
+           super.postMessage(message);
+         };
        }else super.postMessage(message);
      }
    };
@@ -106,13 +109,23 @@ test('Assisted timestamp approval expires when independent examples are edited',
  await expect(page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true})).toBeDisabled();
  await expect(page.getByRole('button',{name:'Creating parser files…',exact:true})).toHaveCount(0);
  await expect(page.getByLabel('ChatGPT fix test result')).toHaveCount(0);
- await page.evaluate(()=>(window as Window&{releasePreview?:()=>void}).releasePreview?.());
  const result=page.getByLabel('ChatGPT fix test result');
+ const apply=page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true});
+ await page.getByLabel('Additional ChatGPT test logs').fill(incompatible);
+ await expect(page.getByText('Testing the proposed fix…',{exact:true})).toHaveCount(0);
+ await expect(page.getByLabel('Confirm test examples are different')).not.toBeChecked();
+ await page.evaluate(()=>(window as Window&{releasePreview?:()=>void}).releasePreview?.());
+ await expect.poll(()=>page.evaluate(()=>(window as Window&{heldPreviewSettled?:boolean}).heldPreviewSettled)).toBe(true);
+ await expect(result).toHaveCount(0);
+ await expect(apply).toBeDisabled();
+ await testHoldout(page,incompatible);
+ await expect(result).toContainText('Overall test: FAILED');
+ await expect(page.getByLabel('Approve tested ChatGPT fix')).toHaveCount(0);
+ await testHoldout(page,independent);
  await expect(result).toContainText('Overall test: PASS');
  await expect(page.getByText('Testing the proposed fix…',{exact:true})).toHaveCount(0);
  await requireTime(page);
  const extra=page.getByLabel('Additional ChatGPT test logs');
- const apply=page.getByRole('button',{name:'Apply Fix & Create Parser Files',exact:true});
  await page.getByLabel('Approve tested ChatGPT fix').check();
  await expect(apply).toBeEnabled();
  await extra.fill(later);
