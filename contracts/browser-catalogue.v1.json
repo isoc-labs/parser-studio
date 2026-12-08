@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/network-observed-application.spec.ts",
+      "title": "Network classifier logs never turn a port-based hint into an observed application",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/required-output-leef.spec.ts",
       "title": "wrapped LEEF with a declared TAB ignores caret-shaped destination text inside a note",
       "disposition": "REQUIRED"
