@@ -4,6 +4,7 @@ import {enterSyntheticParserIdentity} from './support/parserIdentity';
 import type {MultiPassBatchPreview} from '../src/guided/multipassPreviewClient';
 
 test('NDJSON audit entries with repeated decisions are excluded from the readable subset',async({page})=>{
+ test.setTimeout(95000);
  const good='{"action":"deny","srcip":"192.0.2.31","note":"정상 이벤트 🔒"}';
  const conflicting='{"action":"allow","action":"deny","srcip":"198.51.100.32","note":"상반된 결정"}';
  const repeated='{"action":"allow","act\\u0069on":"allow","srcip":"203.0.113.33","note":"같은 결정 반복"}';
@@ -61,5 +62,35 @@ test('NDJSON audit entries with repeated decisions are excluded from the readabl
  await expect(check).toContainText('2 original events excluded.');
  const normalized=map.locator('.normalization-full-preview pre').nth(2);
  await expect.poll(async()=>JSON.parse((await normalized.textContent())??'{}').srcip).toBe('192.0.2.31');
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+
+ // Review all original events again before using the complete audit re-export.
+ const coverage=page.getByLabel('Events not covered by this parser');
+ await coverage.getByRole('button',{name:'Return to all 3 logs',exact:true}).click();
+ await expect(source).toHaveValue(raw);
+ await expect(coverage).toHaveCount(0);
+ const freshLines=[
+   '{"action":"allow","srcip":"198.51.100.32","note":"결정 하나로 재내보냄"}',
+   good,
+   '{"action":"allow","srcip":"203.0.113.33","note":"중복 없이 재내보냄"}',
+ ];
+ const fresh=freshLines.join('\n');
+ const wire=Buffer.from(fresh,'utf8');
+ await source.fill(fresh);
+ const nextRun=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch')&&
+   r.request().postDataJSON().raw===fresh);
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const current:MultiPassBatchPreview=await (await nextRun).json();
+ expect(current.sourceSha256).toBe(createHash('sha256').update(wire).digest('hex'));
+ expect(current.sourceSha256).not.toBe(batch.sourceSha256);
+ expect(current.events.map(e=>e.preview.status)).toEqual(['SOURCE_PARSED','SOURCE_PARSED','SOURCE_PARSED']);
+ expect(current.events.map(e=>wire.subarray(e.startByte,e.endByte).toString('utf8'))).toEqual(freshLines);
+ expect(current.events.map(e=>e.preview.fields.action)).toEqual(['allow','deny','allow']);
+ expect(current.nativeVerified).toBe(false);
+ expect(current.targetVerified).toBe(false);
+ await expect(summary).toContainText('3 of 3 log events structurally parsed');
+ await expect(inspector).toHaveCount(0);
+ await expect(offer).toHaveCount(0);
+ await expect(review).toBeEnabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
