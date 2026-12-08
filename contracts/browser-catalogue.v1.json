@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/destination-hostname-evidence.spec.ts",
+      "title": "destination hostname review separates reverse DNS from a TLS client name",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/proxy-upstream-processing-time.spec.ts",
       "title": "proxy timing review keeps upstream processing separate from total request time",
       "disposition": "REQUIRED"
