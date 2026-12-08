@@ -71,5 +71,31 @@ test('partially parsed combined access logs keep both originals and offer a loca
   await expect(prompt).toHaveValue(/Original problem event:[\s\S]*?BEGIN PROBLEM EVENT[^\n]*\n[^\n]*GET \/not-found HTTP\/1\.1/);
   await expect(review).toBeDisabled();
   await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+  const replacement=[
+    '{"src_ip":"192.0.2.44","action":"allow","message":"새 표본 1"}',
+    '{"src_ip":"198.51.100.47","action":"deny","message":"새 표본 2"}',
+  ];
+  const replacementRaw=replacement.join('\n');
+  await page.getByLabel('Auto Parser raw logs').fill(replacementRaw);
+  await expect(repair).toHaveCount(0);
+  await expect(review).toBeDisabled();
+  const secondPreview=page.waitForResponse(r=>r.ok()&&
+    r.url().endsWith('/api/v1/multipass/preview-batch')&&
+    r.request().postDataJSON().raw===replacementRaw);
+  await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+  const fresh:MultiPassBatchPreview=await (await secondPreview).json();
+  const replacementBytes=Buffer.from(replacementRaw,'utf8');
+  expect(fresh.sourceSha256).toBe(createHash('sha256').update(replacementBytes).digest('hex'));
+  expect(fresh.sourceSha256).not.toBe(result.sourceSha256);
+  expect(fresh.events.map(event=>replacementBytes.subarray(event.startByte,event.endByte).toString('utf8')))
+    .toEqual(replacement);
+  await expect(summary).toContainText('2 of 2 log events structurally parsed');
+  await expect(inspector).toHaveCount(0);
+  await expect(review).toBeEnabled();
+  await review.click();
+  await expect(page.getByLabel('Review Fields stage')).toBeVisible();
+  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+  expect(fresh.nativeVerified).toBe(false);
+  expect(fresh.targetVerified).toBe(false);
   expect(requests.filter(url=>new URL(url).origin!==origin)).toEqual([]);
 });
