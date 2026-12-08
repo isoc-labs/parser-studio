@@ -26,7 +26,7 @@ async function capture(page:Page,first:string){
 }
 
 test('an unclosed KV quote needs a fresh export and never promotes a port inside the note',async({page})=>{
-  test.setTimeout(75000);
+  test.setTimeout(100000);
   await page.goto('/');
   await enterSyntheticParserIdentity(page);
   const original=await capture(page,broken);
@@ -73,6 +73,31 @@ test('an unclosed KV quote needs a fresh export and never promotes a port inside
     await map.getByLabel('Normalization review event').selectOption({index});
     await expect.poll(async()=>JSON.parse((await output.textContent())??'{}').dstport).toBe(expected);
   }
-  await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
+  const next=map.getByRole('button',{name:'Create Parser',exact:true});
+  await expect(next).toBeDisabled();
+  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+  await check.getByRole('button',{name:'Review dstport in event 1',exact:true}).click();
+  const missing=check.getByLabel('Missing output example');
+  await missing.getByText('Compare original and output',{exact:true}).click();
+  await expect(missing.locator('pre').first()).toHaveText(complete);
+  await expect.poll(async()=>JSON.parse((await missing.locator('pre').last().textContent())??'{}').dstport).toBeUndefined();
+
+  // The complete export can record a real port alongside the quoted decoy.
+  await page.getByRole('navigation',{name:'Auto Parser steps'}).getByRole('button',{name:/Add Logs$/}).click();
+  const explicit=await capture(page,complete+' dstport=9443');
+  expect(explicit[0]).toMatchObject({status:'SOURCE_PARSED',fields:{
+    msg:'검토 중 dstport=8443',dstport:'9443',
+  }});
+  await expect(inspector).toHaveCount(0);
+  await expect(review).toBeEnabled();
+  await review.click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  await expect(check).toContainText('dstport · 2 / 2 events');
+  await expect(missing).toHaveCount(0);
+  for(const [index,expected] of [9443,443].entries()){
+    await map.getByLabel('Normalization review event').selectOption({index});
+    await expect.poll(async()=>JSON.parse((await output.textContent())??'{}').dstport).toBe(expected);
+  }
+  await expect(next).toBeEnabled();
   await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
