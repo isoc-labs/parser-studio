@@ -32,7 +32,7 @@ async function analyze(page:Page,lines:string[]){
 }
 
 test('incomplete CEF headers ask for a complete export rather than a custom parser rule',async({page})=>{
-  test.setTimeout(65000);
+  test.setTimeout(100000);
   await page.goto('/');
   await enterSyntheticParserIdentity(page);
   const broken=await analyze(page,truncated);
@@ -59,4 +59,28 @@ test('incomplete CEF headers ask for a complete export rather than a custom pars
   expect(reexport[1]!.fields).toMatchObject({body:{cef_header:{name:'연결 | 검토'},
     cef_extension:{src:'192.0.2.31'}}});
   await expect(page.getByLabel('Beginner analysis summary')).toContainText('2 of 2 log events structurally parsed');
+  await expect(inspector).toHaveCount(0);
+  // A consistent, complete re-export is a separate exact source revision.
+  // Check the first real mapping and local file result rather than equating parse success with readiness.
+  const plain=[complete[0]!,cef+'|5|src=192.0.2.31 act=deny'];
+  const clean=await analyze(page,plain);
+  expect(clean.map(row=>row.status)).toEqual(['SOURCE_PARSED','SOURCE_PARSED']);
+  expect(clean.every(row=>!row.issues.includes('STRUCTURED_HEADER_INCOMPLETE'))).toBe(true);
+  await expect(inspector).toHaveCount(0);
+  await expect(review).toBeEnabled();
+  await review.click();
+  await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+  const map=page.getByLabel('Map Fields stage');
+  const check=map.getByLabel('Sample output check');
+  await expect(check).toContainText('Parsing complete: 2 / 2 events');
+  await check.getByText('Choose required fields',{exact:true}).click();
+  await check.getByLabel('Required Stellar field').fill('srcip');
+  await check.getByRole('button',{name:'Add required field',exact:true}).click();
+  await expect(check).toContainText('srcip · 2 / 2 events');
+  await map.getByRole('button',{name:'Create Parser',exact:true}).click();
+  const files=page.getByLabel('Generated parser files');
+  await expect(files).toHaveCount(0);
+  await page.getByRole('button',{name:'Create Parser Files',exact:true}).click();
+  await expect(files).toContainText('Parser files created successfully');
+  await expect(files).toContainText('Native runtime and Stellar target verification are separate');
 });
