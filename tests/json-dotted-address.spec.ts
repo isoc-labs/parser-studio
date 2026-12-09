@@ -71,4 +71,33 @@ test('an ambiguous dotted JSON field is not emitted or sent for mapping assistan
  const create=map.getByRole('button',{name:'Create Parser',exact:true});
  await expect(create).toBeDisabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+
+ // Export the intended address as a single nested value in each record.
+ const corrected=[
+   {client:{address:'192.0.2.31'},note:'중첩 주소만 내보냄'},
+   {client:{address:'192.0.2.32'},note:'중첩 주소만 내보냄'},
+ ];
+ const replacement=corrected.map(event=>JSON.stringify(event)).join('\n');
+ await page.getByRole('navigation',{name:'Auto Parser steps'}).getByRole('button',{name:/Add Logs$/}).click();
+ await source.fill(replacement);
+ const nextPreview=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const updated=await nextPreview;
+ const updatedBatch:MultiPassBatchPreview=await updated.json();
+ expect(updated.request().postDataJSON().raw).toBe(replacement);
+ expect(updatedBatch.sourceSha256).toBe(createHash('sha256').update(replacement).digest('hex'));
+ expect(updatedBatch.events.map(e=>e.preview.fields)).toEqual(corrected);
+ expect(updatedBatch.events.map(e=>e.preview.spans.filter(x=>x.path==='client.address').length)).toEqual([1,1]);
+ await page.getByRole('button',{name:'Review Fields',exact:true}).click();
+ await page.getByLabel('Review Fields stage').getByRole('button',{name:'Map Fields',exact:true}).click();
+ await expect(check).toContainText('Parsing complete: 2 / 2 events');
+ await expect(check).toContainText('srcip · 2 / 2 events');
+ await expect(missing).toHaveCount(0);
+ for(const [index,event] of corrected.entries()){
+   await map.getByLabel('Normalization review event').selectOption({index});
+   await expect.poll(async()=>JSON.parse((await output.textContent())??'{}').srcip).toBe(event.client.address);
+ }
+ await expect(assistant.getByText(/ambiguous dotted keys and nested source paths/)).toHaveCount(0);
+ await expect(create).toBeEnabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
