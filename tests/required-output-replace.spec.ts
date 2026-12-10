@@ -14,6 +14,10 @@ const fixtures=[
   {name:'NDJSON gateway',row:(n:number,dst:boolean)=>JSON.stringify({
     srcip:'192.0.2.'+n,...(dst?{dstip:'198.51.100.12'}:{}),action:'allow',hostname:'gateway',
   })},
+  {name:'NDJSON address candidate list',missingEvidence:'198.51.100.92',row:(n:number,dst:boolean)=>JSON.stringify({
+    srcip:'192.0.2.'+n,dstip:dst?'198.51.100.91':['198.51.100.92','198.51.100.93'],
+    action:'allow',hostname:'warehouse-gateway',message:dst?'직접 관측':'후보 목록',
+  })},
   {name:'CEF firewall',row:(n:number,dst:boolean)=>
     'CEF:0|Example|Policy Monitor|3.2|1007|Policy decision|3|src=192.0.2.'+n+
     (dst?' dst=198.51.100.12':'')+' act=allow'},
@@ -48,6 +52,8 @@ for(const f of fixtures){
     await expect(verdict).toContainText('dstip · 1 / 2 events');
     await verdict.getByRole('button',{name:'Review dstip in event 2',exact:true}).click();
     await expect(verdict.getByLabel('Missing output example')).toContainText('192.0.2.22');
+    if('missingEvidence' in f)
+      await expect(verdict.getByLabel('Missing output example')).toContainText(f.missingEvidence);
     await expect(second.getByRole('button',{name:'Create Parser',exact:true})).toBeDisabled();
     await nav.getByRole('button',{name:/Create Parser/}).click();
     await expect(page.getByLabel('Create Parser stage')).toHaveCount(0);

@@ -608,6 +608,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/required-output-replace.spec.ts",
+      "title": "sample replacement invalidates previous output and artifacts · NDJSON address candidate list",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/cef-incomplete-header.spec.ts",
       "title": "incomplete CEF headers ask for a complete export rather than a custom parser rule",
       "disposition": "REQUIRED"
