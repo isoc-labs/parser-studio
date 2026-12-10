@@ -83,5 +83,95 @@ for(const entry of cases){
   // advanced ledger. Event boundaries and every byte are asserted above.
   await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
   await expect(page.getByLabel('Auto Parser raw logs')).toHaveValue(entry.source);
+  if(entry.syntax==='UNSUPPORTED_SOURCE_CONTAINER'){
+    expect(frames[0]?.preview.issues).toContain('FRAMING_CRI_UNTERMINATED_PARTIAL');
+    const inspector=page.getByLabel('Parse problem inspector');
+    await expect(inspector).toContainText('Export a complete CRI sample');
+    await expect(inspector).toContainText('final F record');
+    await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+    await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+  }
  });
 }
+
+test('Linux Audit keeps identical timestamp and serial separate across source hosts',async({page})=>{
+ const key='msg=audit(1760870000.123:12):';
+ const a='node=fixture-a type=SYSCALL '+key+' syscall=59 success=yes user="검증"';
+ const a2='node=fixture-a type=PATH '+key+' name="/tmp/예제"';
+ const b='node=fixture-b type=USER_LOGIN '+key+' res=failed acct="별도"';
+ const again='node=fixture-a type=PATH '+key+' name="/tmp/다음"';
+ const raw=[a,a2,b,again].join('\n')+'\n';
+ const bytes=Buffer.from(raw);
+ const batch=await responseFor(page,raw);
+ expect(batch).toMatchObject({eventCount:3,sourceBytes:bytes.length,
+   sourceSha256:createHash('sha256').update(bytes).digest('hex'),nativeVerified:false,targetVerified:false});
+ const events=batch.events as Array<{startByte:number;endByte:number;preview:{status:string;syntax:string;
+   fields:{audit:{serial:string;timestamp:string;records:{node:string;type:string}[]}};
+   spans:{path:string;startByte:number;endByte:number}[]}}>;
+ const expected=[[a,a2], [b], [again]];
+ const hosts=[['fixture-a','fixture-a'],['fixture-b'],['fixture-a']];
+ const types=[['SYSCALL','PATH'],['USER_LOGIN'],['PATH']];
+ for(const [i,event] of events.entries()){
+  const exact=bytes.subarray(event.startByte,event.endByte);
+  expect(exact.toString()).toBe(expected[i]!.join('\n'));
+  expect(event.preview).toMatchObject({status:'PARTIAL',syntax:'LINUX_AUDIT_SERIAL_GROUP'});
+  const audit=event.preview.fields.audit;
+  expect(audit).toMatchObject({serial:'12',timestamp:'1760870000.123'});
+  expect(audit.records.map(r=>r.node)).toEqual(hosts[i]);
+  expect(audit.records.map(r=>r.type)).toEqual(types[i]);
+  for(const [index,record] of audit.records.entries()){
+   const span=event.preview.spans.find(s=>s.path==='audit.records['+index+'].node');
+   expect(span).toBeDefined();
+   expect(exact.subarray(span!.startByte,span!.endByte).toString()).toBe(record.node);
+  }
+ }
+ await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});
+
+test('an incomplete Docker JSON-file sample needs a fresh export, not a parsing rule',async({page})=>{
+ const input=page.getByLabel('Auto Parser raw logs');
+ const rows=[
+   {log:'합성 예제\n내부 줄바꿈',stream:'stdout',time:'2026-12-06T08:20:00.123456789Z'},
+   {log:'두 번째 이벤트\n',stream:'stderr',time:'2026-12-06T08:20:01.123456789Z'},
+ ];
+ const full=rows.map(row=>JSON.stringify(row)).join('\n')+'\n';
+ const broken=full.slice(0,-1);
+ const preview=async(raw:string)=>{
+   await input.fill(raw);
+   const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+   await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+   const response=await pending;
+   expect(response.request().postDataJSON().raw).toBe(raw);
+   const batch=await response.json();
+   expect(batch).toMatchObject({sourceBytes:Buffer.byteLength(raw),
+     sourceSha256:createHash('sha256').update(raw).digest('hex'),nativeVerified:false,targetVerified:false});
+   await expect(input).toHaveValue(raw);
+   return batch;
+ };
+
+ await page.goto('/');
+ const incomplete=await preview(broken);
+ expect(incomplete.eventCount).toBe(1);
+ expect(incomplete.events[0]).toMatchObject({startByte:0,endByte:Buffer.byteLength(broken),
+   preview:{status:'RAW_ONLY',syntax:'UNSUPPORTED_SOURCE_CONTAINER',fields:{},
+     issues:['FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM']}});
+ const inspector=page.getByLabel('Parse problem inspector');
+ await expect(inspector).toContainText('Export a complete Docker JSON-file sample');
+ await expect(inspector).toContainText('including the final line ending');
+ await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+ const review=page.getByRole('button',{name:'Review Fields',exact:true});
+ await expect(review).toBeDisabled();
+
+ const complete=await preview(full);
+ expect(complete.eventCount).toBe(2);
+ for(const [index,row] of complete.events.entries()){
+   const lexical=Buffer.from(full).subarray(row.startByte,row.endByte).toString('utf8');
+   expect(lexical).toBe(JSON.stringify(rows[index]));
+   expect(row.preview).toMatchObject({status:'PARTIAL',syntax:'DOCKER_JSON_FILE',fields:rows[index],
+     nativeVerified:false,targetVerified:false});
+ }
+ await expect(inspector).toContainText('not yet be verified for this exact transport or container');
+ await expect(review).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

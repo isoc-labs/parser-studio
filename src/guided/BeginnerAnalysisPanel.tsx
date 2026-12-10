@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import type {ResidualRegion} from './residualProvenance';
 import {unsafeJsonNumberExplanation} from './unsafeJsonNumbers';
 import {independentKeyValuePairs} from '../grammar/parseStatus';
@@ -23,6 +23,7 @@ interface Props {
   suite?:SuiteResult;
   onApplyCandidate?:(draft:ParserDraft)=>void;
   compilerBlockedReason?:string;
+  mixedNamedFileMarker?:boolean;
   resolvedByReviewedCandidate?:boolean;
   metadataLineCount?:number;
   parserRuleReviewRequired?:boolean;
@@ -77,7 +78,19 @@ function repeatedFieldNames(raw:string,preview?:MultiPassSourcePreview):string[]
   }
   return [...names];
 }
+const JSON_KEY_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DUPLICATE_OR_UNSAFE_KEY';
+const JSON_NUMBER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_NUMBER_PRECISION_UNSAFE';
+const JSON_CHARACTER_REVIEW='SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE';
+const JSON_LIMIT_REVIEW='SOURCE_SYNTAX_ERROR:JSON_DEPTH_OR_FIELD_LIMIT';
+const KV_QUOTE_REVIEW='KV_QUOTE_UNCLOSED';
+const DOCKER_INCOMPLETE='FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM';
+const TRUNCATED_CSV='FRAMING_TRUNCATED_CSV';
+function hasIncompleteCefHeader(preview:MultiPassSourcePreview):boolean{
+  return /(?:^|\+)CEF(?:_|$)/i.test(preview.syntax)&&preview.issues.includes('STRUCTURED_HEADER_INCOMPLETE');
+}
 function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
+  if(code==='STRUCTURED_HEADER_INCOMPLETE'&&preview&&hasIncompleteCefHeader(preview))
+    return 'The CEF header is incomplete. Parser Studio kept the original text without guessing missing header fields.';
   // A JSON number that cannot be kept as written: say which number and that no parsing rule repairs it.
   const unsafeNumber=code.toUpperCase().includes('JSON_NUMBER_PRECISION_UNSAFE')?unsafeJsonNumberExplanation(raw):null;
   if(unsafeNumber)return unsafeNumber;
@@ -96,14 +109,23 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
       '. Every value is kept in its original order and none is overwritten, but parser files are not created automatically while a field is repeated.';
   }
   const known:Record<string,string>={
+    [JSON_CHARACTER_REVIEW]:'This JSON contains an incomplete Unicode escape. The original text was kept without substituting a character.',
+    [JSON_LIMIT_REVIEW]:'This event exceeds the JSON nesting or field limit. The original text was kept without extracting values.',
+    [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
+    FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
+    FRAMING_JSON_SEQ_RECORD_INVALID:'A JSON sequence record contains invalid JSON, so this sample cannot be used to verify the stream.',
+    [DOCKER_INCOMPLETE]:'The Docker JSON-file sample is missing its final line ending or does not use LF line endings. The original bytes were kept.',
+    FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
+    FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
+    FRAMING_JOURNAL_MIXED_LINE_ENDINGS:'The Journal export mixes LF and CRLF line endings, so its entry boundaries could not be verified.',
     FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE:'A system journal entry has an invalid or repeated field; it was retained for manual review.',
     FRAMING_JOURNAL_MESSAGE_MISSING:'A journal entry lacks the expected MESSAGE field, so its completeness is not verified.',
     SCHEMA_CONTEXT_NOT_IN_DRAFT_COMPILER:'Parser Studio found the column names and values using the original declared header. This structure is not yet supported by the downloadable parser compiler. Review the fields or use ChatGPT Assisted Parser; do not treat the result as ready to deploy.',
     SCHEMA_ROW_INVALID:'This data row does not match the declared column structure. Check its field count and quoting; the source was not discarded.',
     SCHEMA_ROW_WITHOUT_VALID_HEADER:'The data line has no complete valid declared field header. Keep the source and review the format.',
     FRAMING_MULTILINE_CSV_REVIEW:'Quoted CSV content crosses physical lines. Parser Studio kept the complete logical source record, but native CSV parser creation with embedded line breaks is not verified.',
-    FRAMING_TRUNCATED_CSV:'A CSV quoted field did not close. Review the original exporter quotation before assigning any columns.',
+    [TRUNCATED_CSV]:'A CSV quoted field did not close. Review the original exporter quotation before assigning any columns.',
     FRAMING_CSV_BOUNDARY_LIMIT:'CSV quotation exceeded the bounded record limit. Export smaller samples or split the source manually without inventing field boundaries.',
     KV_QUOTE_UNCLOSED:'A quoted key/value field is not closed, so the rest of the event cannot be trusted as normal key/value data.',
     STRUCTURED_HEADER_INCOMPLETE:'The structured event header is incomplete. Check its fields and separators against the exporter format before continuing.',
@@ -134,6 +156,13 @@ function leefHeaderNeedsReview(preview:MultiPassSourcePreview,raw=''):boolean{
       'LEEF_VERSION_UNSUPPORTED','LEEF_VERSION_INVALID',
     ].includes(issue));
 }
+function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
+  return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
+    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||code==='FRAMING_JSON_SEQ_RECORD_INVALID');
+}
+function hasMixedJournalEndings(preview:MultiPassSourcePreview):boolean{
+  return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JOURNAL_MIXED_LINE_ENDINGS');
+}
 function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(preview.syntax==='ZEEK_TSV_DECLARED')return 'Zeek data row with declared columns';
   if(preview.syntax==='W3C_EFL_DECLARED')return 'W3C data row with declared columns';
@@ -144,6 +173,9 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   const syntax=preview.syntax.toUpperCase();
   if(syntax.includes('LEEF_2_IMPLICIT_TAB'))return 'LEEF event with implicit TAB delimiters';
   if(leefHeaderNeedsReview(preview,raw))return 'LEEF header needing review';
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JSON_SEQ_RECORD_INVALID'))
+    return 'JSON sequence with an invalid record';
+  if(hasMixedJournalEndings(preview))return 'Journal export with inconsistent line endings';
   if(wholeEventNeedsRule(preview))return 'custom text format';
   if(prefixedJson(raw))return 'JSON with a text prefix';
   if(syntax.includes('CISCO_ASA')||syntax.includes('FTD')||syntax.includes('BSD_SYSLOG'))return 'security device message';
@@ -155,13 +187,63 @@ function friendlySyntax(preview:MultiPassSourcePreview,raw=''):string{
   if(syntax.includes('KV'))return 'key/value fields';
   return 'security log structure';
 }
-function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split';label:string;text:string}{
+function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=false,raw='',needsReviewedParserRule=false,numberReview=false):{kind:'metadata'|'json'|'cef'|'leef'|'csv'|'kv'|'message'|'text'|'assisted'|'split'|'source';label:string;text:string}{
   const syntax=preview.syntax.toUpperCase();
   const issues=preview.issues.join(' ').toUpperCase();
+  if(numberReview)return {
+    kind:'source',
+    label:'Export the exact number as text',
+    text:'Have the log exporter write the exact value in quotes, then analyze a fresh sample. A parsing rule cannot recover digits lost to rounding.',
+  };
+  if(preview.issues.includes(JSON_CHARACTER_REVIEW))return {
+    kind:'source',
+    label:'Export a fresh JSON sample with complete characters',
+    text:'Check the log exporter for incomplete Unicode escapes, then analyze a fresh sample. A parsing rule cannot tell which character was intended.',
+  };
+  if(preview.issues.includes(JSON_LIMIT_REVIEW))return {
+    kind:'source',
+    label:'Export JSON with less nesting or fewer fields',
+    text:'Keep this original sample. In the exporter, write one event per JSON object with only the fields you need, then analyze the new export.',
+  };
+  if(preview.issues.includes(JSON_KEY_REVIEW))return {
+    kind:'source',
+    label:'Check the JSON field names and export again',
+    text:'Check the original exporter for repeated or unsupported field names, then analyze a fresh export. Do not choose between repeated values in a parsing rule.',
+  };
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_CRI_UNTERMINATED_PARTIAL'))return {
+    kind:'source',
+    label:'Export a complete CRI sample',
+    text:'Include the final F record for the same container stream, then upload the fresh export and select Analyze Logs. A parsing rule cannot restore missing log text.',
+  };
+  if(preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes(DOCKER_INCOMPLETE))return {
+    kind:'source',
+    label:'Export a complete Docker JSON-file sample',
+    text:'Export complete records with LF line endings, including the final line ending, then upload or paste the fresh sample and select Analyze Logs.',
+  };
+  if(hasMixedJournalEndings(preview))return {
+    kind:'source',
+    label:'Export a Journal sample with consistent line endings',
+    text:'Export one fresh file with a single line-ending style (LF or CRLF), then upload it and select Analyze Logs. The original was not changed.',
+  };
+  if(needsFreshTransportSample(preview))return {
+    kind:'source',
+    label:'Upload a fresh log export',
+    text:'Export a fresh sample with complete messages, upload it, then select Analyze Logs. Your original sample has not been changed.',
+  };
   if(syntax.includes('LEEF_2_IMPLICIT_TAB'))return {
     kind:'leef',
     label:'Review the LEEF delimiter before creating parser files',
     text:'The source values were extracted from an implicit TAB-delimited LEEF event. This exact event does not match the currently reviewed downloadable parser grammar. If your exporter can produce an explicit delimiter, edit a copy of the LEEF 2.0 input to place |0x09| before its TAB-separated key=value fields, then analyze that input again. Any parser files created from the edited sample target the explicit form; the original input was not changed automatically.',
+  };
+  if(preview.issues.includes(KV_QUOTE_REVIEW))return {
+    kind:'source',
+    label:'Export a fresh sample with complete quoted values',
+    text:'Check that the exporter closes and escapes quoted values correctly, then analyze a fresh sample. Do not treat text inside the affected quote as separate fields.',
+  };
+  if(hasIncompleteCefHeader(preview))return {
+    kind:'source',
+    label:'Export a complete CEF sample',
+    text:'Export the original events again with all CEF header fields and pipe separators, then select Analyze Logs. A parsing rule cannot recover the missing header text.',
   };
   if(leefHeaderNeedsReview(preview,raw))return {
     kind:'leef',
@@ -190,7 +272,12 @@ function recommendation(preview:MultiPassSourcePreview,canUseNeutralCsvNames=fal
     label:'Export Windows Event logs as JSON',
     text:'Parser Studio does not safely extract Windows Event XML. Export the same events as JSON, then paste them into Auto Parser. ChatGPT Assisted Parser can explain the conversion after you remove private identifiers; it cannot verify XML import here.',
   };
-  if(issues.includes('FRAMING_MULTILINE_CSV')||issues.includes('FRAMING_TRUNCATED_CSV')||issues.includes('FRAMING_CSV_BOUNDARY_LIMIT'))return {
+  if(preview.issues.includes(TRUNCATED_CSV))return {
+    kind:'source',
+    label:'Export a complete CSV sample',
+    text:'Export these records again with every quoted field closed. A line break inside an unfinished field does not tell us where the next record starts. The original was not changed.',
+  };
+  if(issues.includes('FRAMING_MULTILINE_CSV')||issues.includes('FRAMING_CSV_BOUNDARY_LIMIT'))return {
     kind:'assisted',
     label:'Review the CSV record boundary and closing quotes',
     text:'The log record contains a quoted line break or unfinished quote. Its bytes were preserved but the native DRAFT compiler does not support this multi-line CSV input. Export one event per line or correct the quoting, then re-analyze before entering field names.',
@@ -294,13 +381,14 @@ function sourceSegments(raw:string,preview:MultiPassSourcePreview){
 }
 
 export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draft,suite,onApplyCandidate,
-  resolvedByReviewedCandidate=false,metadataLineCount=0,compilerBlockedReason,parserRuleReviewRequired=false,parserRuleReviewEventIndexes,
+  resolvedByReviewedCandidate=false,metadataLineCount=0,compilerBlockedReason,mixedNamedFileMarker=false,parserRuleReviewRequired=false,parserRuleReviewEventIndexes,
   csvReviewRequired=false,csvConsistentShapeAvailable=true,neutralCsvColumnCount,onUseNeutralCsvColumns,protectedSourceValuesByEvent,
   protectedResidualTextByEvent,protectedResidualRegionsByEvent,readableEventsOffered=false}:Props){
-  const [selected,setSelected]=useState(0);
+  const [selected,setSelected]=useState<number|null>(null);
   const [promptOpen,setPromptOpen]=useState(false);
   const [promptText,setPromptText]=useState('');
   const [promptBusy,setPromptBusy]=useState(false);
+  const promptRevision=useRef(0);
   const [copyStatus,setCopyStatus]=useState('');
   const sourceParsed=events.filter(x=>x.preview.status==='SOURCE_PARSED').length;
   const multilineCsvNeedsReview=events.some(event=>event.preview.issues.some(
@@ -316,17 +404,31 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   const problems=resolvedByReviewedCandidate?[]:parserRuleReviewRequired
     ?ruleReviewProblems
     :events.map((event,index)=>({event,index})).filter(x=>x.event.preview.status!=='SOURCE_PARSED');
-  const current=problems[selected]??problems[0]??null;
+  // A known truncated CSV needs a fresh export, before reviewing uncertain column names.
+  const truncatedCsvIndex=parserRuleReviewRequired?-1:problems.findIndex(
+    ({event})=>event.preview.issues.includes(TRUNCATED_CSV),
+  );
+  const defaultProblem=truncatedCsvIndex<0?0:truncatedCsvIndex;
+  const activeProblem=selected!==null&&problems[selected]?selected:defaultProblem;
+  const current=problems[activeProblem]??null;
   const raw=current?eventRaw(source,current.event):'';
-  const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired):null;
+  const jsonKeyReview=Boolean(current?.event.preview.issues.includes(JSON_KEY_REVIEW));
+  const jsonCharacterReview=Boolean(current?.event.preview.issues.includes(JSON_CHARACTER_REVIEW));
+  const numberExplanation=current&&(parserRuleReviewRequired||current.event.preview.issues.includes(JSON_NUMBER_REVIEW))
+    ?unsafeJsonNumberExplanation(raw):null;
+  const numberReview=Boolean(numberExplanation||current?.event.preview.issues.includes(JSON_NUMBER_REVIEW));
+  const jsonLimitReview=Boolean(current?.event.preview.issues.includes(JSON_LIMIT_REVIEW));
+  const kvQuoteReview=Boolean(current?.event.preview.issues.includes(KV_QUOTE_REVIEW));
+  const cefHeaderReview=Boolean(current&&hasIncompleteCefHeader(current.event.preview));
+  const rec=current?recommendation(current.event.preview,Boolean(neutralCsvColumnCount&&onUseNeutralCsvColumns),raw,parserRuleReviewRequired,numberReview):null;
   const preservedSpans=current?.event.preview.spans??[];
   const textRecovery=Boolean(current&&!parserRuleReviewRequired&&rec&&
     (rec.kind==='message'||rec.kind==='text'||
       (rec.kind==='assisted'&&current.event.preview.syntax.includes('GENERIC_'))));
-  const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split';
+  const recipeImportEligible=!!rec&&rec.kind!=='metadata'&&rec.kind!=='split'&&rec.kind!=='source';
   const metadataPreserveEligible=Boolean(current&&rec?.kind==='metadata'&&draft&&onApplyCandidate&&
     current.event.preview.syntax.toUpperCase().includes('SECURITY_SYSLOG_BRACKET_COLON_KV'));
-  const genericStructuralCandidate=current&&draft&&onApplyCandidate?
+  const genericStructuralCandidate=current&&!jsonKeyReview&&!jsonCharacterReview&&!jsonLimitReview&&!numberReview&&!cefHeaderReview&&!kvQuoteReview&&!current.event.preview.issues.includes(TRUNCATED_CSV)&&draft&&onApplyCandidate?
     buildAutomaticGenericStructuralDraft(source,draft):null;
   const genericStructuralPreserveEligible=Boolean(genericStructuralCandidate&&draft&&onApplyCandidate);
   const useExtractedGenericStructural=()=>{
@@ -347,17 +449,20 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
   };
   const openPrompt=async()=>{
     if(!current||!rec||promptBusy)return;
+    const revision=++promptRevision.current;
     setPromptBusy(true);setCopyStatus('');
     try{
       const value=await buildBeginnerRepairPrompt({
         fullSource:source,eventSource:raw,preview:current.event.preview,
         draft,suite,recommendation:rec,
       });
+      if(revision!==promptRevision.current)return;
       setPromptText(value);setPromptOpen(true);
     }catch{
+      if(revision!==promptRevision.current)return;
       setPromptText('');setPromptOpen(false);
       setCopyStatus('Parser Studio could not build a trusted repair prompt from the current source.');
-    }finally{setPromptBusy(false);}
+    }finally{if(revision===promptRevision.current)setPromptBusy(false);}
   };
   const copyPrompt=async()=>{
     if(!promptText)return;
@@ -367,15 +472,17 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     }catch{setCopyStatus('Copy was blocked by the browser. Select the prompt text and copy it manually.');}
   };
   return <section className="beginner-analysis" aria-label="Beginner analysis summary">
-    <div className={"beginner-analysis-head "+(problems.length||csvReviewPending||compilerBlockedReason?'needs-attention':'complete')}>
-      {problems.length||csvReviewPending||compilerBlockedReason?<TriangleAlert size={22}/>:<CheckCircle2 size={22}/>}
+    <div className={"beginner-analysis-head "+(problems.length||csvReviewPending||compilerBlockedReason||mixedNamedFileMarker?'needs-attention':'complete')}>
+      {problems.length||csvReviewPending||compilerBlockedReason||mixedNamedFileMarker?<TriangleAlert size={22}/>:<CheckCircle2 size={22}/>}
       <div>
         <strong>{compilerBlockedReason
           ?`Source values found in ${sourceParsed} of ${events.length} events — downloadable parser not ready`
           :csvReviewPending||parserRuleReviewRequired
           ?`Values found in ${sourceParsed} of ${events.length} log event${events.length===1?'':'s'}`
           :`${parsed} of ${events.length} log event${events.length===1?'':'s'} structurally parsed`}</strong>
-        <p>{compilerBlockedReason
+        <p>{mixedNamedFileMarker
+          ?'No combined parser files for these original logs. One file begins with a UTF-8 marker that the mixed parser cannot use to identify the log type. Analyze each log type separately using its original file or text.'
+          :compilerBlockedReason
           ?'Original values were extracted, but a verified downloadable parser cannot be prepared for this shape yet. See the recovery instructions below; no source was dropped.'
           :resolvedByReviewedCandidate
           ?'Parser Studio built a parser rule that passes the current sample. Continue to review field meanings and create the parser draft.'
@@ -386,8 +493,8 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
               ?'Parser Studio extracted every source value, but this positional CSV does not contain trustworthy field names. Keep temporary names or enter your own before continuing.'
               :'Parser Studio extracted the source values, but this positional CSV still needs a matching separator plus column names before continuing.'
           :parserRuleReviewRequired
-          ?(current&&unsafeJsonNumberExplanation(raw)
-            ?'Parser Studio read every value, but an event holds a number that cannot be kept exactly, so parser files are not created. No log data was discarded.'
+          ?(numberReview
+            ?'The source preview finished, but an event holds a number that cannot be kept exactly, so parser files are not created. No log data was discarded.'
             :'Parser Studio read every value, but it cannot build the parser files for this log shape on its own yet. Use Fix with ChatGPT below. No log data was discarded.')
           :problems.length
           ?`${problems.length} event${problems.length===1?' needs':'s need'} attention. Pick one below to see why and what to do next.`
@@ -407,15 +514,29 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
     </p>}
     {current&&<div className="beginner-problem" aria-label="Parse problem inspector">
       {problems.length>1&&<label>Problem to review
-        <select aria-label="Problem event" value={selected} onChange={e=>{setSelected(Number(e.target.value));setPromptOpen(false);setPromptText('');setCopyStatus('');}}>
+        <select aria-label="Problem event" value={activeProblem} onChange={e=>{
+          // A delayed prompt for the previous problem must not reopen under this event.
+          promptRevision.current++;
+          setSelected(Number(e.target.value));setPromptOpen(false);setPromptText('');setCopyStatus('');setPromptBusy(false);
+        }}>
           {problems.map((item,i)=><option key={item.index} value={i}>Event {item.index+1} · {parserRuleReviewRequired?'Parser rule needs review':problemTitle(item.event.preview)}</option>)}
         </select>
       </label>}
-      <h3>{parserRuleReviewRequired
+      <h3>{numberReview?'Number precision needs review'
+        :parserRuleReviewRequired
         ?'Fields extracted — parser rule needs review'
-        :problemTitle(current.event.preview)}</h3>
-      <p>{parserRuleReviewRequired
+        :jsonKeyReview?'JSON field names need review'
+        :jsonCharacterReview?'JSON characters need review'
+        :jsonLimitReview?'JSON nesting or field limit reached'
+        :kvQuoteReview?'Quoted value needs review'
+        :rec?.kind==='source'?'This log export could not be verified':problemTitle(current.event.preview)}</h3>
+      <p>{numberReview?<>Parser Studio kept this event, but cannot create a parser that would round its original number.</>
+        :parserRuleReviewRequired
         ?<>Parser Studio extracted the values in this <b>{friendlySyntax(current.event.preview,raw)}</b>. A reviewed parser rule is still required to create files; source extraction alone does not verify compatibility.</>
+        :jsonKeyReview||jsonCharacterReview||jsonLimitReview?<>Parser Studio kept this event, but did not accept it as parsed.{readableEventsOffered?' You can review the readable events separately.':''}</>
+        :kvQuoteReview?<>Parser Studio kept this event and the fields it could read before the unfinished quoted value.{readableEventsOffered?' You can review the readable events separately.':''}</>
+        :cefHeaderReview?<>Parser Studio kept the original event but could not verify its CEF header.</>
+        :rec?.kind==='source'?<>Parser Studio kept the original sample but could not verify its message boundaries.</>
         :<>Parser Studio recognized <b>{friendlySyntax(current.event.preview,raw)}</b>{readableEventsOffered
           ?', but this event still needs a fix. Fix it, or create the parser for the readable events below; this event is then left out and never shown as parsed.'
           :', but it will not let you continue until the remaining review is resolved.'}</>}</p>
@@ -431,7 +552,7 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
       <div className="beginner-problem-details">
         <div><strong>What needs attention</strong>
           {parserRuleReviewRequired
-            ?<p>{unsafeJsonNumberExplanation(raw)??'The source field values are available. Parser Studio has not yet validated a downloadable parser rule for this log shape.'}</p>
+            ?<p>{numberExplanation??'The source field values are available. Parser Studio has not yet validated a downloadable parser rule for this log shape.'}</p>
             :current.event.preview.issues.length
               ?<ul>{current.event.preview.issues.map(code=><li key={code}>{plainIssue(code,raw,current.event.preview)}</li>)}</ul>
               :<p>Parser Studio could not produce a complete trustworthy field set for this event.</p>}
@@ -486,12 +607,12 @@ export default function BeginnerAnalysisPanel({source,events,onOpenAssisted,draf
           onClick={preserveSourceMetadata}>
           Keep the affected header/time value as text
         </button>}
-        {rec?.kind!=='split'&&<button type="button" className={rec?.kind==='csv'||metadataPreserveEligible||genericStructuralPreserveEligible?'':'auto-parser-primary'} disabled={promptBusy}
+        {rec?.kind!=='split'&&rec?.kind!=='source'&&<button type="button" className={rec?.kind==='csv'||metadataPreserveEligible||genericStructuralPreserveEligible?'':'auto-parser-primary'} disabled={promptBusy}
           onClick={()=>void openPrompt()}>
           <Bot size={16}/> {promptBusy?'Preparing…':rec?.kind==='metadata'?'Review with ChatGPT':'Fix with ChatGPT'}
         </button>}
       </div>
-      {promptOpen&&<div className="beginner-chatgpt" aria-label="ChatGPT repair prompt">
+      {promptOpen&&rec?.kind!=='source'&&<div className="beginner-chatgpt" aria-label="ChatGPT repair prompt">
         <strong>1. Copy this prompt to ChatGPT</strong>
         <p className="auto-parser-warning" role="note">
           This prompt may include your complete original log input, not just the selected

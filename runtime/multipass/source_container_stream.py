@@ -116,7 +116,7 @@ def _json_seq(raw:str,max_events:int,parser):
 
 def _journal(raw:str,max_events:int):
     if not (raw.startswith(('MESSAGE=','__CURSOR=','_BOOT_ID=')) and
-            '\n\n' in raw and '\x00' not in raw):
+            '\x00' not in raw and re.search(r'(?:\r?\n){2}',raw)):
         return None
     # Whole records are paragraphs separated by an empty line. The lexical
     # field value is the original substring to the end of its physical line.
@@ -139,10 +139,12 @@ def _journal(raw:str,max_events:int):
         spans=[]
         line_pos=0
         linebreak='\r\n' if sep.startswith('\r\n') else '\n'
-        for line in source.splitlines(keepends=True):
-            lexical=line.removesuffix(linebreak)
+        # Transport delimiters are physical LF or CRLF, not Unicode
+        # line/paragraph separators carried inside a field's UTF-8 value.
+        for lexical in source.removesuffix(linebreak).split(linebreak):
             key,equals,meaning=lexical.partition('=')
-            if not equals or not HEADER_KEY.fullmatch(key) or key in values:
+            if (not equals or not HEADER_KEY.fullmatch(key) or key in values or
+                    re.search(r'[\r\v\f\x1c-\x1e\x85]',lexical)):
                 parsed.issues.append('FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE')
                 break
             values[key]=meaning
@@ -150,7 +152,7 @@ def _journal(raw:str,max_events:int):
             finish=begin+len(meaning)
             spans.append(ValueSpan(key,len(source[:begin].encode('utf8')),
                                    len(source[:finish].encode('utf8'))))
-            line_pos+=len(line)
+            line_pos+=len(lexical)+len(linebreak)
         if not parsed.issues and values.get('MESSAGE') is None:
             parsed.issues.append('FRAMING_JOURNAL_MESSAGE_MISSING')
         if parsed.issues:

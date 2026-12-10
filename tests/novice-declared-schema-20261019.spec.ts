@@ -1,9 +1,9 @@
 import {test,expect} from '@playwright/test';
 
 // Authored synthetic standards cases only; genuine Chromium + live local engine.
-const w3c='#Version: 1.0\r\n#Fields: date time cs-method cs-uri-stem sc-status cs(User-Agent)\r\n2026-10-19 08:22:00 GET /login 200 "봇 ""agent"""\r\n2026-10-19 08:22:01 POST /api 403 "safe agent"\r\n';
-const zeek='#separator \\x09\n#path\tconn\n#fields\tts\tuid\tid.orig_h\tid.resp_h\n#types\ttime\tstring\taddr\taddr\n1760870000.0\tCk1\t192.0.2.10\t198.51.100.2\n1760870001.0\tCk2\t192.0.2.11\t198.51.100.3\n#close\t2026-10-19\n';
-for(const item of [{id:'W3C',source:w3c,syntax:'W3C_EFL_DECLARED',field:'cs(User-Agent)'},{id:'Zeek',source:zeek,syntax:'ZEEK_TSV_DECLARED',field:'id.orig_h'}]){
+const w3c='#Version: 1.0\r\n#Fields: date time cs-method cs-uri-stem sc-status cs(User-Agent)\r\n2026-10-19 08:22:00 GET /login 200 "봇\u2028""agent""\u2029끝"\r\n2026-10-19 08:22:01 POST /api 403 "safe agent"\r\n';
+const zeek='#separator \\x09\n#path\tconn\n#fields\tts\tuid\tid.orig_h\tid.resp_h\n#types\ttime\tstring\taddr\taddr\n1760870000.0\tCk\u2028하나\u2029첫\t192.0.2.10\t198.51.100.2\n1760870001.0\tCk2\t192.0.2.11\t198.51.100.3\n#close\t2026-10-19\n';
+for(const item of [{id:'W3C',source:w3c,syntax:'W3C_EFL_DECLARED',field:'cs(User-Agent)',lexical:'"봇\u2028""agent""\u2029끝"',value:'봇\u2028"agent"\u2029끝'},{id:'Zeek',source:zeek,syntax:'ZEEK_TSV_DECLARED',field:'uid',lexical:'Ck\u2028하나\u2029첫',value:'Ck\u2028하나\u2029첫'}]){
  test(item.id+' original schema source to novice guidance',async({page})=>{
   const pageErrors:string[]=[];
   const apiBodies:unknown[]=[];
@@ -25,7 +25,14 @@ for(const item of [{id:'W3C',source:w3c,syntax:'W3C_EFL_DECLARED',field:'cs(User
   expect(result.events.every((e:any)=>e.preview.syntax===item.syntax)).toBeTruthy();
   expect(result.events.every((e:any)=>e.preview.status==='PARTIAL')).toBeTruthy();
   expect(result.separators.some((s:any)=>s.kind==='SOURCE_METADATA')).toBeTruthy();
-  expect(result.events[0].preview.fields[item.field]).toBeDefined();
+  const first=result.events[0];
+  expect(first.preview.fields[item.field]).toBe(item.value);
+  const fieldSpan=first.preview.spans.find((span:{path:string})=>span.path===item.field);
+  expect(fieldSpan).toBeDefined();
+  const blob=Buffer.from(item.source,'utf8');
+  expect(blob.subarray(first.startByte+fieldSpan.startByte,first.startByte+fieldSpan.endByte).toString('utf8')).toBe(item.lexical);
+  expect(blob.subarray(result.events[1].startByte,result.events[1].endByte).toString('utf8'))
+   .toBe(item.source.split(/\r?\n/).filter(line=>line&&!line.startsWith('#'))[1]);
   // DOM textarea values normalize CRLF even when the file-upload state is lossless.
   await expect(source).toHaveValue(item.source.replace(/\r\n/g,'\n'));
   expect(result.sourceBytes).toBe(Buffer.byteLength(item.source,'utf8'));

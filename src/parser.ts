@@ -221,9 +221,13 @@ export function splitEvents(input: string, boundary: EventBoundary = 'single-lin
   return records;
 }
 
-function processEvent(raw: string, line: number, index: number, draft: ParserDraft, boundary: EventBoundary = 'single-line'): EventResult {
-  const wrapped=inspectDeclaredForwarders(raw,draft.forwarder);
-  const eventSource=wrapped.status==='UNWRAPPED'?wrapped.payload:raw;
+function processEvent(raw: string, line: number, index: number, draft: ParserDraft, boundary: EventBoundary = 'single-line', namedFileStart=false): EventResult {
+  // A leading UTF-8 BOM is file framing, not part of the first event grammar.
+  // Keep raw unchanged, including limits, diagnostics and source identity.
+  const fileBom=(line===1||namedFileStart)&&raw.charCodeAt(0)===0xfeff;
+  const eventText=fileBom?raw.slice(1):raw;
+  const wrapped=inspectDeclaredForwarders(eventText,draft.forwarder);
+  const eventSource=wrapped.status==='UNWRAPPED'?wrapped.payload:eventText;
   const detected = detectFormat(eventSource);
   const effectiveFormat = draft.format === 'auto' ? detected.format : draft.format;
   const diagnostics: Diagnostic[] = [];
@@ -301,14 +305,16 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   if(wrapped.status==='UNWRAPPED'&&matched) {
     normalized.parserstudio_transport={forwarder_hops:wrapped.hops.map(hop=>({
       relay_host:hop.relayHost,relay_timestamp:hop.relayTimestamp,
-      envelope:hop.format,prefix_start_byte:hop.prefixStartByte,
-      payload_start_byte:hop.payloadStartByte,
+      envelope:hop.format,prefix_start_byte:hop.prefixStartByte+(fileBom?3:0),
+      payload_start_byte:hop.payloadStartByte+(fileBom?3:0),
     }))};
     trace.push({stage:'Forwarder envelope',
       detail:wrapped.hops.length+' declared relay hop(s); received source bytes preserved',
       ok:true});
   }
   const mapped = new Set<string>();
+  const vendorOutputPaths=new Set<string>();
+  const vendorNamespace=draft.vendor.trim()||'vendor';
   // While fields are kept (Q3-1) the manufacturer name is the vendor namespace: a top or ns mapping never writes into
   // it, whatever the event holds (final re-audit H-1; backend/src/validate.ts refuses the project).
   const keptNamespace=draft.preserveUnmapped===true&&draft.format!=='generic_structural'?draft.vendor.trim()||'vendor':undefined;
@@ -389,6 +395,8 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
     }
     if(!assignNormalizedPath(container,target,converted.value)){
       error('normalize','INVALID_MAPPING','Could not assign output field: '+target,target);
+    }else if(group==='vendor_fields'){
+      vendorOutputPaths.add(vendorNamespace+'.'+target);
     }
   }
   // Owner decision Q3-1: a field no mapping reads is kept in the vendor namespace (src/unmappedFields.ts).
@@ -418,8 +426,10 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
         break;
       }
       if(existing===undefined)ownSet(normalized,vendor,{});
-      if(!assignUnmapped(normalized[vendor] as Record<string,unknown>,unmappedOutputPath(leaf.path,occupied),text))
+      const path=unmappedOutputPath(leaf.path,occupied);
+      if(!assignUnmapped(normalized[vendor] as Record<string,unknown>,path,text))
         error('normalize','TARGET_COLLISION','An unmapped source field could not be kept without overwriting another: '+field,field);
+      else vendorOutputPaths.add(vendorNamespace+'.'+path.join('.'));
     }
   }
   // Native Ruby checks typed protocol-pair semantics at normalization exit.
@@ -433,6 +443,11 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   // pre-enrichment normalized fields untouched in its diagnostic callback.
   const canEnrich=matched&&!diagnostics.some(issue=>issue.severity==='error');
   const preEnrichment=canEnrich?structuredClone(normalized):null;
+  const enrichedTargets=(canEnrich?draft.guided?.enrichment??[]:[]).flatMap(rule=>
+    rule.operator==='split_field'?(rule.targets??[]):[rule.target.trim()]);
+  const vendorEnrichmentTargets=enrichedTargets.filter(target=>
+    (target===vendorNamespace||target.startsWith(vendorNamespace+'.'))&&
+    !normalizedPathExists(normalized,target));
   // Dotted paths share the bounded source lookup contract with native Ruby.
   for (const [index, rule] of (canEnrich?draft.guided?.enrichment??[]:[]).entries()) {
     const step=index+1;
@@ -511,10 +526,7 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   }
   // The native DRAFT validates every final enriched official field.
   // A successful browser mapping must not hide invalid enrichment output.
-  const enrichedTargets=(canEnrich?draft.guided?.enrichment??[]:[]).flatMap(rule=>
-    rule.operator==='split_field'?(rule.targets??[]):[rule.target]);
   for(const target of enrichedTargets){
-    const vendorNamespace=draft.vendor.trim()||'vendor';
     if(target===vendorNamespace||target.startsWith(vendorNamespace+'.'))continue;
     const meta=findStellarMetadataField(target);
     if(!meta?.mappable||!meta.mappingType)continue;
@@ -542,6 +554,10 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
     // invalid official value in a browser preview that native Ruby rolls back.
     for(const key of Object.keys(normalized))delete normalized[key];
     for(const [key,value] of Object.entries(preEnrichment))ownSet(normalized,key,value);
+  }else{
+    for(const target of vendorEnrichmentTargets){
+      if(lookupFieldValue(normalized,target).found)vendorOutputPaths.add(target);
+    }
   }
   const unmapped = Object.keys(fields).filter((field) => !mapped.has(field));
   if (unmapped.length) diagnostics.push({ stage: 'normalize', severity: 'warning', code: 'UNMAPPED_FIELDS', message: unmapped.length + ' source fields remain available without mappings' });
@@ -554,6 +570,7 @@ function processEvent(raw: string, line: number, index: number, draft: ParserDra
   trace.push({ stage: 'Compatibility', detail: 'Browser approximation only; no Fluentd or Stellar import test', ok: false });
   return {
     id: 'event-' + (index + 1), line, raw, detected, effectiveFormat, fields, normalized, unmapped,
+    ...(vendorOutputPaths.size?{vendorOutputPaths:[...vendorOutputPaths]}:{}),
     ...(draft.eventProfiles?{eventFamily:family.name}:{}),
     ...(readingFamily?{readingFamily}:{}),
     ...(bodyKind?{bodyKind}:{}),
@@ -579,7 +596,7 @@ function withoutSourceRaw(value:unknown):unknown{
   }));
 }
 
-export function preview(input: string, draft: ParserDraft): SuiteResult {
+export function preview(input: string, draft: ParserDraft, namedFileMarkerLines:readonly number[]=[]): SuiteResult {
   const length = new TextEncoder().encode(input).length;
   if (length > MAX_DATASET_BYTES) {
     const event = processEvent('', 1, 0, draft);
@@ -600,7 +617,8 @@ export function preview(input: string, draft: ParserDraft): SuiteResult {
   const boundary = draft.guided?.eventBoundary ?? 'single-line';
   const allRecords = splitEvents(input, boundary, MAX_EVENTS + 1);
   const records = allRecords.slice(0, MAX_EVENTS);
-  const events = records.map(({ raw, line }, i) => processEvent(raw, line, i, draft, boundary));
+  const namedStarts=new Set(namedFileMarkerLines);
+  const events = records.map(({ raw, line }, i) => processEvent(raw, line, i, draft, boundary,namedStarts.has(line)));
   if (allRecords.length > MAX_EVENTS) {
     const last = events[events.length - 1];
     if (last) {
