@@ -52,9 +52,14 @@ test('RAW_ONLY ChatGPT recovery reaches verified DRAFT Ruby and CONF through the
  await output.getByRole('button',{name:'Add required field',exact:true}).click();
  await expect(output).toContainText('0 / 2 events');
  await expect(page.getByLabel('Additional sample output check')).toContainText('srcip · 0 / 2 events');
+ const summary=page.getByLabel('ChatGPT fix test result');
+ await expect(summary).toContainText('Parsing test: PASS');
+ await expect(summary).toContainText('Required mapping incomplete. Review missing fields before creating files.');
+ await expect(summary).not.toContainText('Overall test: PASS');
  await page.getByLabel('Approve tested ChatGPT fix').check();
  await expect(page.getByRole('button',{name:'Apply Fix & Create Parser Files'})).toBeDisabled();
  await output.getByRole('button',{name:'Remove required srcip',exact:true}).click();
+ await expect(summary).toContainText('Overall test: PASS');
  await page.getByLabel('Approve tested ChatGPT fix').check();
  await page.getByRole('button',{name:'Apply Fix & Create Parser Files'}).click();
  const generated=page.getByLabel('ChatGPT created parser files');

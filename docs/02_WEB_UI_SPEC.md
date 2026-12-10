@@ -78,8 +78,10 @@ A declared missing field prevents continuation until fixed or removed from the
 requirements. Optional field absence remains nonblocking.
 
 ChatGPT acceptance is proposal validation, not a parser test. Apply the same
-output check to the original and, when supplied, independent examples. Do not
-imply that unrepresented types were independently tested. Never claim live
+output check to the original and, when supplied, independent examples. When the
+parsing test passes but a required mapping is incomplete, report both results
+and direct the user to the missing fields instead of showing an overall pass.
+Do not imply that unrepresented types were independently tested. Never claim live
 receipt based on local checks, file creation or downloads. After exhausted
 format/recipe attempts offer the official Stellar Cyber support page without
 sending logs; infrastructure and missing evidence keep their own recovery.

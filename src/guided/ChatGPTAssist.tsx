@@ -631,7 +631,10 @@ function ChatGPTAssistCore({draft,setDraft,sample,setSample,suite,
             <span>Additional logs tested: {comparison.value.holdoutStatus==='TESTED'?'YES':'NO'}</span>
             <span>Evidence level: {comparison.value.holdoutStatus==='TESTED'?'INDEPENDENT EXAMPLES':'ORIGINAL SAMPLE ONLY'}</span>
             {comparison.evidence==='SAMPLE_ONLY'&&<span>Controlled value variation: {comparison.variation} (synthetic check, not an independent log)</span>}
-            <span>Overall test: {comparison.qualified?(comparison.evidence==='SAMPLE_ONLY'?'SAMPLE PASS (NOT GENERALIZED)':'PASS'):'FAILED'}</span>
+            {comparison.qualified&&requiredMissing
+              ?<><span>Parsing test: {comparison.evidence==='SAMPLE_ONLY'?'SAMPLE PASS (NOT GENERALIZED)':'PASS'}</span>
+                <span>Required mapping incomplete. Review missing fields before creating files.</span></>
+              :<span>Overall test: {comparison.qualified?(comparison.evidence==='SAMPLE_ONLY'?'SAMPLE PASS (NOT GENERALIZED)':'PASS'):'FAILED'}</span>}
             {!comparison.qualified&&<span aria-label="ChatGPT fix rejection details">
               {explainRejectedChatGPTFix({baseline:comparison.value.baseline,
                 holdout:comparison.value.holdout,holdoutIndependence:comparison.value.holdoutIndependence})}
