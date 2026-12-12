@@ -80,7 +80,14 @@ export function detectFormat(raw: string): Detection {
   if (/^<\d{1,3}>(?:\d\s|[A-Z][a-z]{2}\s|\d{4}-)/.test(value)) {
     return { format: 'syslog', confidence: 0.87, reason: 'Syslog priority and header detected' };
   }
-  if (/(?:^|\s)[A-Za-z_][\w.-]*=("[^"]*"|'[^']*'|[^\s]+)/.test(value)) {
+  // A valid TSV row can hold a literal tab and pair-like text inside a
+  // quoted cell. Do not let that hint override positional CSV review.
+  // Real KV that starts with a pair still takes its existing path.
+  const tabular = value.includes('\t') && value.includes('"') &&
+    !/^[A-Za-z_][\w.-]*=/.test(value) ? tokenizeCSV(value,'\t') : null;
+  const hasQuotedTab = !!tabular && tabular.length >= 3 &&
+    tabular.some(cell => cell?.includes('\t'));
+  if (!hasQuotedTab && /(?:^|\s)[A-Za-z_][\w.-]*=("[^"]*"|'[^']*'|[^\s]+)/.test(value)) {
     return { format: 'kv', confidence: 0.91, reason: 'Key=value tokens detected' };
   }
   if ([',',';','\t'].some(delimiter=>{

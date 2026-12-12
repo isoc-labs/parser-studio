@@ -11,6 +11,14 @@ describe('safe, version-neutral browser preview', () => {
     expect(detectFormat('freeform event').format).toBe('unknown');
   });
 
+  it('keeps pair-like text inside a quoted TAB cell out of KV detection', () => {
+    const row = 'flow-a\t443\t"메모\tobserved_socket=9443"';
+    expect(detectFormat(row).format).toBe('csv');
+    expect(extractFields(row, 'csv', {...createDraft(), csvColumns:'flow,port,note',csvDelimiter:'\t'}).fields).toEqual({flow:'flow-a',port:'443',note:'메모\tobserved_socket=9443'});
+    expect(detectFormat('first=1\tsecond=2\tnote="other\tport=9443"').format).toBe('kv');
+    expect(detectFormat('flow-a\t443\t"메모\tobserved_socket=9443"junk').format).not.toBe('csv');
+  });
+
   it('retains physical line numbers while rejecting blank events', () => {
     expect(splitEvents('one\n\n  two\r\n')).toEqual([
       { raw: 'one', line: 1 }, { raw: '  two', line: 3 },

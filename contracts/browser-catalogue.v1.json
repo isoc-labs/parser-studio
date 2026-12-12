@@ -3,6 +3,11 @@
   "scope": "Current exact-source Chromium catalogue; new, renamed or removed tests require explicit reviewed inventory change. Historical public-only tests do not establish current deployment proof.",
   "cases": [
     {
+      "file": "tests/csv-tab-quoted-diagnostic.spec.ts",
+      "title": "reviewed TSV keeps quoted tabs and key-like note text out of the destination port",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/icmp-observed-message.spec.ts",
       "title": "ICMP audit distinguishes observed message types from synthetic check expectations",
       "disposition": "REQUIRED"
