@@ -113,6 +113,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     [JSON_LIMIT_REVIEW]:'This event exceeds the JSON nesting or field limit. The original text was kept without extracting values.',
     [JSON_KEY_REVIEW]:'This JSON contains a repeated or unsupported field name. Parser Studio kept the original event without assigning a value to that field.',
     FRAMING_CRI_UNTERMINATED_PARTIAL:'A Kubernetes container log ends with a partial P record. Its final F record was not included.',
+    FRAMING_JSON_SEQ_EXTRA_LINE_ENDS:'This JSON sequence has extra line endings after a record, which this preview cannot verify.',
     FRAMING_JSON_SEQ_RECORD_INVALID:'A JSON sequence record contains invalid JSON, so this sample cannot be used to verify the stream.',
     [DOCKER_INCOMPLETE]:'The Docker JSON-file sample is missing its final line ending or does not use LF line endings. The original bytes were kept.',
     FRAMING_EMPTY_NUL_RECORD:'A NUL-delimited log stream contains an empty record, so the message boundaries could not be verified.',
@@ -162,7 +163,7 @@ function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
     preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||
       code==='FRAMING_OCTET_BOUNDARY_SPLITS_UTF8'||code==='FRAMING_JSON_SEQ_RECORD_INVALID'||
-      code==='FRAMING_EMPTY_NUL_RECORD');
+      code==='FRAMING_EMPTY_NUL_RECORD'||code==='FRAMING_JSON_SEQ_EXTRA_LINE_ENDS');
 }
 function hasMixedJournalEndings(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JOURNAL_MIXED_LINE_ENDINGS');

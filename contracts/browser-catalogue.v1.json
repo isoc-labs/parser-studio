@@ -363,6 +363,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/json-sequence-line-end-recovery.spec.ts",
+      "title": "extra line endings in a JSON sequence ask for a fresh export",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/nul-empty-source-recovery.spec.ts",
       "title": "an empty record in a NUL-delimited GELF stream asks for a fresh export",
       "disposition": "REQUIRED"
