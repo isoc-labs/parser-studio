@@ -363,6 +363,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/nul-empty-source-recovery.spec.ts",
+      "title": "an empty record in a NUL-delimited GELF stream asks for a fresh export",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/octet-utf8-source-recovery.spec.ts",
       "title": "a byte count ending inside a UTF-8 character asks for a fresh export",
       "disposition": "REQUIRED"
