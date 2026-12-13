@@ -115,6 +115,24 @@ export async function previewNamedFileGroups(groups:readonly NamedLogType[],sour
   return {events,separators};
 }
 
+/** Recover a joined-source Docker diagnostic only if each independent sample
+ * verifies, with both original Docker records and ordinary JSON present. */
+export async function recoverNamedDockerGroups(groups:readonly NamedLogType[],source:string,
+ joined:Pick<MultiPassBatchPreview,'events'|'separators'>,
+ options:MultiPassRequestOptions):Promise<Pick<MultiPassBatchPreview,'events'|'separators'>>{
+  if(groups.length<2||joined.events.length!==1)return joined;
+  const event=joined.events[0]!;
+  if(event.startByte!==0||event.endByte!==byteSize(source)||
+     event.preview.status!=='RAW_ONLY'||event.preview.syntax!=='UNSUPPORTED_SOURCE_CONTAINER'||
+     !event.preview.issues.some(issue=>issue==='FRAMING_DOCKER_INCOMPLETE_OR_NON_LF_STREAM'||
+       issue==='FRAMING_DOCKER_REQUIRED_FIELDS'))return joined;
+  const verified=await previewNamedFileGroups(groups,source,options);
+  const isDocker=(item:typeof event)=>item.preview.syntax==='DOCKER_JSON_FILE'&&item.preview.status==='PARTIAL';
+  const isJson=(item:typeof event)=>item.preview.syntax==='JSON'&&item.preview.status==='SOURCE_PARSED';
+  return verified.events.some(isDocker)&&verified.events.some(isJson)&&
+    verified.events.every(item=>isDocker(item)||isJson(item))?verified:joined;
+}
+
 export function validateNamedLogs(groups:readonly NamedLogType[]):NamedLogValidation{
   const issues:string[]=[];
   if(groups.length<1||groups.length>MAX_NAMED_LOG_TYPES)

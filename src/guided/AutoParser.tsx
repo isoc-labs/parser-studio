@@ -43,7 +43,7 @@ import SampleUnionReview from './SampleUnionReview';
 import ReviewedEventProfilesPanel from './ReviewedEventProfilesPanel';
 import NamedLogTypesPanel from './NamedLogTypesPanel';
 import NamedLogTypeReview from './NamedLogTypeReview';
-import {analyzeNamedLogs,namedFileMarkerLines,previewNamedFileGroups,validateNamedLogs,type NamedLogType} from './namedLogTypes';
+import {analyzeNamedLogs,namedFileMarkerLines,previewNamedFileGroups,recoverNamedDockerGroups,validateNamedLogs,type NamedLogType} from './namedLogTypes';
 import {originalContainerCompilerGate} from './sourceContainerCompilerGate';
 import DeclaredRelayProfilePanel from './DeclaredRelayProfilePanel';
 import BeginnerAnalysisPanel from './BeginnerAnalysisPanel';
@@ -703,8 +703,10 @@ export default function AutoParser({
    const splitNamed=Boolean(namedLogTypes&&namedFileMarkerLines(namedLogTypes,original).length);
    if(splitNamed||original.includes('\n')||original.includes('\r')||original.includes('\0')||
       original.startsWith('\x1e')||original.startsWith('\ufeff')||/^[1-9][0-9]{0,5} /.test(original)){
-    const result=splitNamed&&namedLogTypes?await previewNamedFileGroups(namedLogTypes,original,options):
+    let result=splitNamed&&namedLogTypes?await previewNamedFileGroups(namedLogTypes,original,options):
       await requestMultiPassBatchPreview(original,fetch,options);
+    if(!splitNamed&&namedLogTypes&&analysisRun.isCurrent(run))
+      result=await recoverNamedDockerGroups(namedLogTypes,original,result,options);
     review={raw:original,metadataLines:result.separators.filter(item=>item.kind==='SOURCE_METADATA').length,transportFramingParts:result.separators.filter(item=>item.kind==='SOURCE_FRAMING').length,events:result.events.map(item=>({
      startByte:item.startByte,endByte:item.endByte,preview:item.preview,
     }))};

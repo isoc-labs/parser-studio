@@ -2024,6 +2024,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/named-docker-json-isolation.spec.ts",
+      "title": "named Docker and JSON files preserve separate evidence before and after re-export",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/named-type-stream-boundaries-20261019.spec.ts",
       "title": "Docker JSON-file stdout and stderr retain exactly two logical source events",
       "disposition": "REQUIRED"
