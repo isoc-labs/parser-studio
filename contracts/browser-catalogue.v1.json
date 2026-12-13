@@ -363,6 +363,11 @@
       "disposition": "REQUIRED"
     },
     {
+      "file": "tests/octet-utf8-source-recovery.spec.ts",
+      "title": "a byte count ending inside a UTF-8 character asks for a fresh export",
+      "disposition": "REQUIRED"
+    },
+    {
       "file": "tests/blocked-transport.spec.ts",
       "title": "RFC6587 keeps a truncated final octet-counted message in the original blocked stream",
       "disposition": "REQUIRED"

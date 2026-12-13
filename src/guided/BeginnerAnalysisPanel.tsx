@@ -117,6 +117,7 @@ function plainIssue(code:string,raw='',preview?:MultiPassSourcePreview):string{
     [DOCKER_INCOMPLETE]:'The Docker JSON-file sample is missing its final line ending or does not use LF line endings. The original bytes were kept.',
     FRAMING_INVALID_GELF_JSON:'A GELF record contains invalid JSON, so this sample cannot be used to verify the stream.',
     FRAMING_OCTET_TRUNCATED:'A Syslog message ends before its declared byte count. The missing bytes cannot be recovered from this sample.',
+    FRAMING_OCTET_BOUNDARY_SPLITS_UTF8:'A Syslog byte count ends inside a UTF-8 character, so the message boundaries could not be verified.',
     FRAMING_ORIGINAL_CONTAINER_NOT_IN_DRAFT_COMPILER:'Parser Studio recognized the original stream boundaries and useful values. The downloadable parser cannot yet be verified for this exact transport or container: review the values before creating a draft.',
     FRAMING_JOURNAL_MIXED_LINE_ENDINGS:'The Journal export mixes LF and CRLF line endings, so its entry boundaries could not be verified.',
     FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE:'A system journal entry has an invalid or repeated field; it was retained for manual review.',
@@ -158,7 +159,8 @@ function leefHeaderNeedsReview(preview:MultiPassSourcePreview,raw=''):boolean{
 }
 function needsFreshTransportSample(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&
-    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||code==='FRAMING_JSON_SEQ_RECORD_INVALID');
+    preview.issues.some(code=>code==='FRAMING_INVALID_GELF_JSON'||code==='FRAMING_OCTET_TRUNCATED'||
+      code==='FRAMING_OCTET_BOUNDARY_SPLITS_UTF8'||code==='FRAMING_JSON_SEQ_RECORD_INVALID');
 }
 function hasMixedJournalEndings(preview:MultiPassSourcePreview):boolean{
   return preview.syntax==='UNSUPPORTED_SOURCE_CONTAINER'&&preview.issues.includes('FRAMING_JOURNAL_MIXED_LINE_ENDINGS');
