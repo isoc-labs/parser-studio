@@ -3085,6 +3085,11 @@
     },
     {
       "file": "tests/novice-transport-framing-20261019.spec.ts",
+      "title": "Journal export keeps addressing and trusted fields in their original entries",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/novice-transport-framing-20261019.spec.ts",
       "title": "Journal preserves Unicode separators inside a message as content",
       "disposition": "REQUIRED"
     },

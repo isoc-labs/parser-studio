@@ -84,3 +84,38 @@ test('Journal preserves Unicode separators inside a message as content',async({p
  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
  await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });
+
+test('Journal export keeps addressing and trusted fields in their original entries',async({page})=>{
+ const rows=['__CURSOR=s=first;i=1\r\n_BOOT_ID=boot-1\r\nMESSAGE=접근 차단 🌐\r\n_PID=271','_BOOT_ID=boot-2\r\nMESSAGE=다음 항목\r\n_PID=272','MESSAGE=중복\r\n_PID=273\r\n_PID=274'];
+ const separator='\r\n\r\n';
+ const raw=rows.join(separator);
+ const bytes=Buffer.from(raw);
+ await page.goto('/');
+ await page.getByLabel('Auto Parser file upload').setInputFiles({name:'journal-crlf.log',mimeType:'text/plain',buffer:bytes});
+ const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const response=await pending;
+ expect(response.request().postDataJSON().raw).toBe(raw);
+ const result=await response.json();
+ expect(result).toMatchObject({eventCount:3,sourceBytes:bytes.length});
+ expect(result.events.map((e:{startByte:number;endByte:number})=>bytes.subarray(e.startByte,e.endByte).toString())).toEqual(rows);
+ expect(result.events.map((e:{preview:object})=>e.preview)).toMatchObject([
+   {syntax:'JOURNAL_EXPORT_GROUP',status:'PARTIAL',nativeVerified:false,fields:{__CURSOR:'s=first;i=1',_BOOT_ID:'boot-1',MESSAGE:'접근 차단 🌐',_PID:'271'}},
+   {syntax:'JOURNAL_EXPORT_GROUP',status:'PARTIAL',nativeVerified:false,fields:{_BOOT_ID:'boot-2',MESSAGE:'다음 항목',_PID:'272'}},
+   {syntax:'JOURNAL_EXPORT_GROUP',status:'RAW_ONLY',nativeVerified:false,fields:{},issues:['FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE']},
+ ]);
+ const first=result.events[0];
+ const firstBytes=bytes.subarray(first.startByte,first.endByte);
+ for(const [path,value] of Object.entries({__CURSOR:'s=first;i=1',_BOOT_ID:'boot-1',_PID:'271'})){
+   const span=first.preview.spans.find((item:{path:string})=>item.path===path);
+   expect(firstBytes.subarray(span.startByte,span.endByte).toString()).toBe(value);
+ }
+ expect(result.nativeVerified).toBe(false);
+ expect(result.targetVerified).toBe(false);
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+ const boundary=Buffer.byteLength(rows[0]!);
+ expect(result.separators).toContainEqual(expect.objectContaining({kind:'SOURCE_FRAMING',startByte:boundary,endByte:boundary+Buffer.byteLength(separator)}));
+ await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Create Parser',exact:true})).toHaveCount(0);
+});

@@ -11,7 +11,9 @@ from datetime import datetime
 from source_parse import SourceEvent,ValueSpan
 
 MAX_FRAME_BYTES=65536
-HEADER_KEY=re.compile(r'^[A-Z][A-Z0-9_]{0,127}$')
+# Journal Export Format uses one leading underscore for trusted fields
+# and two for addressing metadata. Keep the existing total field-name limit.
+JOURNAL_FIELD_KEY=re.compile(r'(?=.{1,128}$)_{0,2}[A-Z][A-Z0-9_]*')
 OCTET_HEAD=re.compile(r'([1-9][0-9]{0,5}) ')
 
 
@@ -143,7 +145,7 @@ def _journal(raw:str,max_events:int):
         # line/paragraph separators carried inside a field's UTF-8 value.
         for lexical in source.removesuffix(linebreak).split(linebreak):
             key,equals,meaning=lexical.partition('=')
-            if (not equals or not HEADER_KEY.fullmatch(key) or key in values or
+            if (not equals or not JOURNAL_FIELD_KEY.fullmatch(key) or key in values or
                     re.search(r'[\r\v\f\x1c-\x1e\x85]',lexical)):
                 parsed.issues.append('FRAMING_JOURNAL_FIELD_INVALID_OR_DUPLICATE')
                 break
