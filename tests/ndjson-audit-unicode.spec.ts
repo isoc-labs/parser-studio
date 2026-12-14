@@ -1,0 +1,55 @@
+import {createHash} from 'node:crypto';
+import {test,expect} from '@playwright/test';
+import {enterSyntheticParserIdentity} from './support/parserIdentity';
+import type {MultiPassBatchPreview} from '../src/guided/multipassPreviewClient';
+
+test('NDJSON audit preserves exact Unicode source and excludes an incomplete escape',async({page})=>{
+ const incomplete=String.raw`{"srcip":"192.0.2.21","action":"deny","message":"미완성 \ud83d"}`;
+ const paired=String.raw`{"srcip":"192.0.2.22","action":"allow","message":"정상 \ud83d\udd12"}`;
+ const literal='{"srcip":"192.0.2.23","action":"allow","message":"정상 🔒"}';
+ const backslash=String.raw`{"srcip":"192.0.2.24","action":"allow","message":"문자 그대로 \\ud83d"}`;
+ const lines=[paired,incomplete,literal,backslash];
+ const raw=lines.join('\n');
+ const bytes=Buffer.from(raw,'utf8');
+ await page.goto('/');
+ await enterSyntheticParserIdentity(page);
+ const source=page.getByLabel('Auto Parser raw logs');
+ await source.fill(raw);
+ const waiting=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const response=await waiting;
+ const batch:MultiPassBatchPreview=await response.json();
+ expect(response.request().postDataJSON().raw).toBe(raw);
+ expect(batch.sourceSha256).toBe(createHash('sha256').update(raw).digest('hex'));
+ expect(batch.sourceBytes).toBe(bytes.length);
+ expect(batch.eventCount).toBe(lines.length);
+ expect(batch.nativeVerified).toBe(false);
+ expect(batch.targetVerified).toBe(false);
+ for(const [i,event] of batch.events.entries()){
+   expect(bytes.subarray(event.startByte,event.endByte).toString('utf8')).toBe(lines[i]);
+   expect(event.preview.status).toBe(i===1?'PARTIAL':'SOURCE_PARSED');
+ }
+ expect(batch.events[0]!.preview.fields.message).toBe('정상 🔒');
+ expect(batch.events[1]!.preview.issues).toContain('SOURCE_SYNTAX_ERROR:JSON_UNPAIRED_SURROGATE');
+ expect(batch.events[1]!.preview.fields.message).toBeUndefined();
+ expect(batch.events[2]!.preview.fields.message).toBe('정상 🔒');
+ expect(batch.events[3]!.preview.fields.message).toBe(String.raw`문자 그대로 \ud83d`);
+ const inspector=page.getByLabel('Parse problem inspector');
+ await expect(inspector.getByRole('heading',{name:'JSON characters need review'})).toBeVisible();
+ await expect(inspector).toContainText('This JSON contains an incomplete Unicode escape');
+ await expect(inspector).toContainText('Export a fresh JSON sample with complete characters');
+ await expect(inspector.getByRole('button',{name:'Fix with ChatGPT'})).toHaveCount(0);
+ await expect(source).toHaveValue(raw);
+ const offer=page.getByLabel('Readable events',{exact:true});
+ await expect(offer).toContainText('3 of 4 events were read completely');
+ await offer.getByRole('button',{name:'Continue with readable events'}).click();
+ await expect(source).toHaveValue([paired,literal,backslash].join('\n'));
+ const review=page.getByRole('button',{name:'Review Fields',exact:true}).last();
+ await review.click();
+ await page.getByRole('button',{name:'Map Fields',exact:true}).last().click();
+ const map=page.getByLabel('Map Fields stage');
+ const check=map.getByLabel('Sample output check');
+ await expect(check).toContainText('Selected sample parsed: 3 / 3 events');
+ await expect(check).toContainText('1 original event excluded.');
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
+});

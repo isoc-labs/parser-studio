@@ -39,7 +39,7 @@ export async function verifyOfficialMappings(
   expect([...official].sort(),family+': official fields of the sample').toEqual(
     targets.filter(target=>LISTED_OFFICIAL_FIELDS.includes(target)).sort());
   await expect(map.getByLabel('Field mapping checks')).toContainText(
-    'All current field mappings passed the sample checks',
+    'Current mapping rules passed the checks applied to this sample',
   );
   await expect(map.getByLabel('Field changes only')).toBeVisible();
   await expect(map.getByRole('button',{name:'Create Parser'})).toBeEnabled();

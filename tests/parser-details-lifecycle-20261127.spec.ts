@@ -163,8 +163,15 @@ test('ChatGPT Assisted: parser details typed after the reply keep the reply, its
   // A name typed while the files are being created: files for the earlier name are not offered.
   let release=()=>{};
   const held=new Promise<void>(resolve=>{release=resolve;});
+  const generationSlugs:string[]=[];
+  page.on('request',request=>{
+    if(request.method()==='POST'&&request.url().endsWith('/api/v1/parser-pairs/generate'))
+      generationSlugs.push(request.postDataJSON().slug);
+  });
   await page.route('**/api/v1/parser-pairs/generate',async route=>{await held;await route.continue();});
   await apply.click();
+  await expect.poll(()=>generationSlugs.slice()).toEqual(['snort_ids']);
+  await expect(page.getByRole('button',{name:'Creating parser files…',exact:true})).toBeDisabled();
   await page.getByLabel('Parser product',{exact:true}).click();
   await page.keyboard.press('End');
   await page.keyboard.type('S');
@@ -173,15 +180,19 @@ test('ChatGPT Assisted: parser details typed after the reply keep the reply, its
   await expect(page.getByRole('status').filter({hasText:'changed while the files were being created'})).toBeVisible({timeout:30000});
   await expect(created).toHaveCount(0);
   await page.unroute('**/api/v1/parser-pairs/generate');
-  await page.keyboard.press('Backspace');
-  await expect(page.getByLabel('Parser product',{exact:true})).toHaveValue('IDS');
+  await expect(page.getByLabel('Parser product',{exact:true})).toHaveValue('IDSS');
+  await expect(response).toHaveValue(answer);
+  await expect(tested).toContainText('Overall test: PASS');
+  await expect(approval).toBeChecked();
 
   await apply.click();
   await expect(created).toContainText('Parser files created successfully',{timeout:60000});
-  const conf=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_ids.conf'}).click());
-  const ruby=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_ids',exact:true}).click());
-  expect(conf.name).toBe('customized_snort_ids.conf');
-  expect(ruby.name).toBe('customized_snort_ids');
+  expect(generationSlugs).toEqual(['snort_ids','snort_idss']);
+  await expect(created.getByRole('button',{name:'Download customized_snort_ids.conf',exact:true})).toHaveCount(0);
+  const conf=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_idss.conf'}).click());
+  const ruby=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_idss',exact:true}).click());
+  expect(conf.name).toBe('customized_snort_idss.conf');
+  expect(ruby.name).toBe('customized_snort_idss');
   expect(conf.text).toMatch(/^\s*port\s+6801\s*$/m);
   expect(ruby.text).not.toContain('Demo Local Draft');
   expect(ruby.text).not.toContain('demo_firewall');
@@ -198,7 +209,7 @@ test('ChatGPT Assisted: parser details typed after the reply keep the reply, its
   await expect(approval).toBeChecked();
   await apply.click();
   await expect(created).toContainText('Parser files created successfully',{timeout:60000});
-  const moved=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_ids.conf'}).click());
+  const moved=await saved(page,()=>created.getByRole('button',{name:'Download customized_snort_idss.conf'}).click());
   expect(moved.text).toMatch(/^\s*port\s+7514\s*$/m);
 
   // The original logs are a parsing input: changing them starts over.

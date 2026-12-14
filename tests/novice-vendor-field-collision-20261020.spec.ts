@@ -58,7 +58,7 @@ test('all 23 reviewed quoted CSV values survive vendor-local severity validation
 
   const mapping=page.getByLabel('Map Fields stage');
   await expect(mapping.getByLabel('Field mapping summary')).toContainText('23');
-  await expect(mapping.getByLabel('Field mapping checks')).toContainText('No mapping problems found');
+  await expect(mapping.getByLabel('Field mapping checks')).toContainText('No blocking rule errors');
   const rows=await mapping.locator('article.normalization-map-row').evaluateAll(elements=>
     elements.map(element=>({
       source:(element.querySelector('input[aria-label^="Source field"]') as HTMLInputElement)?.value,

@@ -8,6 +8,7 @@ import {normalizationCandidateScanStatus,
   type NormalizationCandidate} from './normalizationCandidates';
 import {isBlockingNormalizationFinding,reviewNormalizationMappings,
   type NormalizationFindingCode} from './normalizationValidation';
+import RequiredOutputReview,{ALL_OUTPUT_SCOPE,fieldsForScope,hasMissingOutput,type OutputGoals} from './RequiredOutputReview';
 import {HelpTip,StageGuide} from './BeginnerHelp';
 import JsonataMappingAssistant from './JsonataMappingAssistant';
 import {reconcileGeneratedMappings} from './generatedMappingReconciliation';
@@ -22,6 +23,12 @@ import {
 
 interface Props {
   draft:ParserDraft;
+  outputGoals?:OutputGoals;
+  setOutputGoals?:Dispatch<SetStateAction<OutputGoals>>;
+  outputScope?:string;
+  outputScopeBlocked?:boolean;
+  requiredOutputSourceLines?:readonly (number|undefined)[];
+  excludedOriginalEvents?:number;
   setDraft:Dispatch<SetStateAction<ParserDraft>>;
   suite?:SuiteResult;
   selected:number;
@@ -87,8 +94,12 @@ const FINDING_LABEL:Record<NormalizationFindingCode,string>={
 const VENDOR_LIST_COLLAPSE_AT=12;
 
 export default function NormalizationMappingReview({
-  draft,setDraft,suite,selected,setSelected,pending,onBack,onContinue,multipassResiduals,multipassRawEvents,multipassSourceSample,originalRawSample,onReviewResiduals,skipGeneratedReconcile=false,jsonataScope,
+  draft,setDraft,suite,selected,setSelected,pending,onBack,onContinue,multipassResiduals,multipassRawEvents,multipassSourceSample,originalRawSample,onReviewResiduals,skipGeneratedReconcile=false,jsonataScope,outputGoals,setOutputGoals,outputScope=ALL_OUTPUT_SCOPE,outputScopeBlocked=false,excludedOriginalEvents,requiredOutputSourceLines,
 }:Props){
+  const [localGoals,setLocalGoals]=useState<OutputGoals>({});
+  const requiredFields=fieldsForScope(outputGoals??localGoals,outputScope);
+  const changeRequired=(fields:readonly string[])=>(setOutputGoals??setLocalGoals)(old=>({...old,[outputScope]:fields}));
+  const requiredMissing=hasMissingOutput(suite,requiredFields);
   const [losslessAccounting,setLosslessAccounting]=useState<LosslessAccounting|null>(null);
   useEffect(()=>{
     let aborted=false;
@@ -178,9 +189,10 @@ export default function NormalizationMappingReview({
       ?lookupFieldValue(root as Record<string,unknown>,mapping.target):{found:false as const};
     const blocked=findings.some(finding=>finding.source===mapping.source&&
       (finding.event===null||finding.event===eventIndex+1)&&isBlockingNormalizationFinding(finding.code));
-    return [{sourceFound:true,outputFound:output.found&&!blocked}];
+    return [{outputFound:output.found&&!blocked,official:catalogState(mapping,group).kind==='verified',target:mapping.target}];
   }));
   const outputPresent=outputPairs.filter(pair=>pair.outputFound).length;
+  const emittedStandardCount=new Set(outputPairs.filter(pair=>pair.outputFound&&pair.official).map(pair=>pair.target)).size;
   const officialCount=outputRules.filter(mapping=>catalogState(mapping,groups[mapping.id]??'vendor_fields').kind==='verified').length;
   const vendorCount=outputRules.filter(mapping=>(groups[mapping.id]??'vendor_fields')==='vendor_fields').length+(keepsUnmapped?withoutRule:0);
   const blocking=findings.filter(finding=>isBlockingNormalizationFinding(finding.code));
@@ -358,6 +370,10 @@ export default function NormalizationMappingReview({
         Stellar field dictionary {STELLAR_METADATA_CATALOG_PROVENANCE.release}
       </span>
     </div>
+    <RequiredOutputReview suite={suite} fields={requiredFields} onChange={changeRequired}
+      pending={pending} standardCount={emittedStandardCount} selectEvent={setSelected} sourceLines={requiredOutputSourceLines}
+      excludedOriginalEvents={excludedOriginalEvents} selectedEventType={outputScope!==ALL_OUTPUT_SCOPE}/>
+    {!pending&&outputScopeBlocked&&<p role="status">A required output field is missing in another event type. Review that type before continuing.</p>}
     <StageGuide title="Recommended path">
       Apply the recommended matches first, check a few sample results below, and edit only the fields that do not match what you expect.
     </StageGuide>
@@ -413,7 +429,7 @@ export default function NormalizationMappingReview({
     <section className="normalization-coverage" aria-label="Independent parsing and output coverage">
       <div><strong>Raw events retained</strong><span>{rawRetained} / {suite?.events.length??0}</span></div>
       <div><strong>Structurally extracted</strong><span>FULL {statusCounts.FULL??0} · PARTIAL {statusCounts.PARTIAL??0} · UNKNOWN {statusCounts.UNKNOWN??0} · ERROR {statusCounts.ERROR??0}</span></div>
-      <div><strong>Mapped output values present</strong><span>{outputPresent} / {outputPairs.length} applicable source values in this preview</span></div>
+      <div><strong>Outputs present where the source exists</strong><span>{outputPresent} / {outputPairs.length} applicable source values in this preview</span></div>
       <p>Raw retention, extraction completeness, and mapped output are separate checks. A retained original line does not count as extracted or mapped data.</p>
     </section>
     {chosen&&<section className="normalization-runtime-note" aria-label="Unparsed source evidence" role={exactResiduals?.length?'alert':'note'}>
@@ -679,14 +695,14 @@ export default function NormalizationMappingReview({
       <div className="normalization-section-head"><div><h3>Check all sample logs <HelpTip label="Check all sample logs"
         text="Parser Studio checks every current sample against every mapping, not just the event you are viewing. This catches missing fields, wrong value types, and duplicate destinations before parser files are created."/></h3>
         <p>Each field match is checked across the full sample so a single unusual event cannot be hidden by the others.</p></div>
-        <span className={blocking.length||noteSources.size?'normalization-confidence review':'normalization-confidence high'}>
+        <span className={blocking.length||noteSources.size||requiredMissing?'normalization-confidence review':requiredFields.length>0?'normalization-confidence high':'normalization-confidence'}>
           {mappingReview.totalBlocking?'Fix '+mappingReview.totalBlocking+' issue'+(mappingReview.totalBlocking===1?'':'s')+' to continue'
             :noteSources.size?noteSources.size+' field'+(noteSources.size===1?'':'s')+' to double-check'
-            :'No mapping problems found'}
+            :'No blocking rule errors'}
         </span>
       </div>
       {mappingReview.totalFindings>findings.length&&<p className="normalization-empty">Showing {findings.length} of {mappingReview.totalFindings} sample findings. All logs were checked; required fixes appear first.</p>}
-      {findings.length===0?<p className="normalization-pass"><CheckCircle2 size={15}/>All current field mappings passed the sample checks.</p>:
+      {findings.length===0?<p className="normalization-pass"><CheckCircle2 size={15}/>Current mapping rules passed the checks applied to this sample.</p>:
         <div className="normalization-finding-summary">
           {[...findingCounts.entries()].map(([code,count])=><div key={code}>
             <strong>{FINDING_LABEL[code]}</strong><span>{count}</span>
@@ -744,7 +760,7 @@ export default function NormalizationMappingReview({
 
     <div className="auto-parser-actions">
       <button type="button" onClick={onBack}><ArrowLeft size={14}/>Back to Review Fields</button>
-      <button type="button" className="auto-parser-primary" disabled={pending||!suite||blocking.length>0}
+      <button type="button" className="auto-parser-primary" disabled={pending||!suite||blocking.length>0||requiredMissing||outputScopeBlocked}
         onClick={onContinue}>Create Parser <ArrowRight size={16}/></button>
     </div>
   </section>;

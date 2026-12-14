@@ -48,6 +48,7 @@ export function originalContainerCompilerGate(
   const raw=source.startsWith('\ufeff')?source.slice(1):source;
   if(raw.includes('\x00'))
     return {kind:'NUL_DELIMITED_SOURCE',proof:'BOUNDED_LOCAL_SIGNATURE'};
+  const hasJournalSeparator=/(?:\r?\n){2}/.test(raw);
   for(const originalLine of raw.split('\n')){
     const line=originalLine.endsWith('\r')?
       originalLine.slice(0,-1):originalLine;
@@ -64,7 +65,7 @@ export function originalContainerCompilerGate(
       return {kind:'ZEEK_DECLARED',proof:'BOUNDED_LOCAL_SIGNATURE'};
     if(/^[1-9]\d{0,5} (?:<\d{1,3}>|\{|\[)/.test(line))
       return {kind:'RFC6587_OCTETS',proof:'BOUNDED_LOCAL_SIGNATURE'};
-    if(/^(?:__CURSOR=|_BOOT_ID=|MESSAGE=)/.test(line)&&raw.includes('\n\n'))
+    if(/^(?:__CURSOR=|_BOOT_ID=|MESSAGE=)/.test(line)&&hasJournalSeparator)
       return {kind:'JOURNAL_EXPORT',proof:'BOUNDED_LOCAL_SIGNATURE'};
     if(dockerFileMarker(line))
       return {kind:'DOCKER_JSON_FILE',proof:'BOUNDED_LOCAL_SIGNATURE'};

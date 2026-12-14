@@ -30,6 +30,8 @@ export interface ReadableEvents{
   source:string;
   count:number;
   total:number;
+  /** One-based physical lines of the retained events in the original input, in order. */
+  sourceLines:number[];
   excluded:ExcludedEvents[];
   /** A jointly validated bounded extraction candidate, not a scanner guess. */
   candidate?:ParserDraft;
@@ -70,18 +72,19 @@ export function readableEvents(sample:string,suite:Pick<SuiteResult,'events'>|nu
   if(boundedAccepted&&boundedAccepted.length!==records.length)return null;
   if(records.some((record,i)=>suite.events[i]?.raw!==record.raw||suite.events[i]?.line!==record.line))return null;
   const kept:string[]=[];
+  const sourceLines:number[]=[];
   const excluded=new Map<string,ExcludedEvents>();
   records.forEach((record,index)=>{
     const verdict=String(suite.events[index]!.parseStatus);
     const accepted=!sourceParsed||(sourceParsed[index]===true&&scan[index]?.status==='RECOGNIZED');
-    if((verdict==='FULL'&&accepted)||boundedAccepted?.[index]===true){kept.push(record.raw);return;}
+    if((verdict==='FULL'&&accepted)||boundedAccepted?.[index]===true){kept.push(record.raw);sourceLines.push(record.line);return;}
     const kind=excludedKind(scan[index],verdict);
     const group=excluded.get(kind)??{kind,count:0,events:[]};
     group.count+=1;group.events.push(index+1);
     excluded.set(kind,group);
   });
   if(kept.length===0||kept.length===records.length)return null;
-  return {source:kept.join('\n'),count:kept.length,total:records.length,excluded:[...excluded.values()]};
+  return {source:kept.join('\n'),count:kept.length,total:records.length,sourceLines,excluded:[...excluded.values()]};
 }
 
 /** "1 × unrecognized format, 2 × delimited record without column names" */

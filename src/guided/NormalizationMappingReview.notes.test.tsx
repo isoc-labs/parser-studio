@@ -42,7 +42,7 @@ describe('Map Fields sample check badge with non-blocking notes',()=>{
     const checks=screen.getByLabelText('Field mapping checks');
     expect(checks).not.toHaveTextContent('SOURCE_NOT_FOUND');
     expect(checks).not.toHaveTextContent('missing from some sample logs');
-    expect(checks).toHaveTextContent('No mapping problems found');
+    expect(checks).toHaveTextContent('No blocking rule errors');
   });
 
   it('keeps Create Parser available because the note does not block', ()=>{

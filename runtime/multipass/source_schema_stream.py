@@ -15,6 +15,7 @@ DANGEROUS={'__proto__','constructor','prototype'}
 MAX_SCHEMA_LINE=8192
 MAX_COLUMNS=128
 MAX_ROWS=2000
+UNSUPPORTED_LINE_CONTROLS=re.compile(r'[\x0b\x0c\x1c-\x1e\x85]')
 
 
 def _columns(raw:str,delimiter:str):
@@ -76,7 +77,8 @@ def _row_event(line:str,family:str,names:list[str],delimiter:str,types_valid:boo
         for value in values:
             cells.append((value,pos,pos+len(value)))
             pos+=len(value)+1
-    if not cells or len(cells)!=len(names) or any(len(v.encode('utf8'))>2048 for v,_,_ in cells):
+    if (not cells or len(cells)!=len(names) or UNSUPPORTED_LINE_CONTROLS.search(line)
+        or any(len(v.encode('utf8'))>2048 for v,_,_ in cells)):
         event.issues.append('SCHEMA_ROW_INVALID')
         event.unparsed=[(0,len(line))]
         return event
@@ -102,7 +104,10 @@ def parse_declared_schema_stream(raw:str,max_events:int):
         return None
     rest=raw[1:] if raw.startswith('\ufeff') else raw
     if not rest.startswith('#'):return None
-    lines=rest.splitlines(keepends=True)
+    # Only LF and CRLF are source line breaks; Unicode separators can be column data.
+    final_lf=rest.endswith('\n')
+    lines=rest.split('\n')
+    if final_lf:lines.pop()
     if not lines or len(lines)>max_events+512:return None
     marker_w3c=any(line.startswith('#Fields: ') for line in lines[:32])
     marker_zeek=any(line.startswith('#fields\t') for line in lines[:32])
@@ -116,20 +121,17 @@ def parse_declared_schema_stream(raw:str,max_events:int):
     delimiter=None
     count=0
     eol=None
-    for index,physical in enumerate(lines):
-        if physical.endswith('\r\n'):
-            line=physical[:-2];trailing='\r\n'
-        elif physical.endswith('\n'):
-            line=physical[:-1];trailing='\n'
-        else:
-            line=physical;trailing=''
+    for index,line in enumerate(lines):
+        trailing='\n' if index<len(lines)-1 or final_lf else ''
+        if trailing and line.endswith('\r'):
+            line=line[:-1];trailing='\r\n'
         if '\r' in line or not line or (trailing and eol not in (None,trailing)):
             return None
         if trailing:eol=trailing
         start=pos
         end=start+len(line)
         if line.startswith('#'):
-            if len(line.encode('utf8'))>MAX_SCHEMA_LINE:return None
+            if len(line.encode('utf8'))>MAX_SCHEMA_LINE or UNSUPPORTED_LINE_CONTROLS.search(line):return None
             if family=='W3C':
                 if line.startswith('#Fields: '):
                     found=line[9:].strip().split(' ')

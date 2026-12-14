@@ -918,7 +918,7 @@ test.describe('actual Chromium UI ↔ exact same-HEAD authoring backend; target 
     await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
     expect(outgoing).toEqual([]);
     await map.getByLabel('Stellar field 1').fill(original);
-    await expect(map.getByLabel('Field mapping checks')).toContainText('All current field mappings passed the sample checks');
+    await expect(map.getByLabel('Field mapping checks')).toContainText('Current mapping rules passed the checks applied to this sample');
     await expect(map.getByRole('button',{name:'Create Parser'})).toBeEnabled();
     await map.getByRole('button',{name:'Create Parser'}).click();
     await page.getByRole('button',{name:'Create Parser Files'}).click();

@@ -55,7 +55,7 @@ test('Issue #217 optional fields remain nonblocking for all valid IP values',asy
   test.setTimeout(90000);
   const map=await prepareMapping(page,'192.0.2.2');
   const checks=map.getByLabel('Field mapping checks');
-  await expect(checks).toContainText('No mapping problems found');
+  await expect(checks).toContainText('No blocking rule errors');
   await expect(checks).not.toContainText('This source field is missing from some sample logs');
   await expect(map.getByRole('button',{name:'Create Parser',exact:true})).toBeEnabled();
 });

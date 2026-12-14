@@ -31,6 +31,15 @@ describe('mixed user-input original transport source compiler gate',()=>{
       });
     });
   }
+  it('recognizes original CRLF Journal boundaries without promoting them to parser support',()=>{
+    for(const separator of ['\r\n\r\n','\r\n\n']){
+      const raw='MESSAGE=first\r\nPRIORITY=5'+separator+'MESSAGE=second\r\nPRIORITY=6';
+      expect(originalContainerCompilerGate(raw)).toEqual({
+        kind:'JOURNAL_EXPORT',proof:'BOUNDED_LOCAL_SIGNATURE',
+      });
+    }
+    expect(originalContainerCompilerGate('MESSAGE=single\r\nPRIORITY=5')).toBeNull();
+  });
   it('does not flag unrelated multi-event JSON, standard CEF or ordinary KV',()=>{
     for(const raw of [
       ordinary+'\n'+user+'\n',

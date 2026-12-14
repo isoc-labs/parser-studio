@@ -20,6 +20,18 @@ export interface SafeEventDelta {
   typeChanges:number;
   reason:RepairReason;
 }
+/** Escalate only when an independently supplied event parsed before the
+ * proposal lost extraction. A bad value or new field type is not that evidence. */
+export function assistedComparisonNextAction({originalPassed,typeChanged,holdout}:{
+ originalPassed:boolean;
+ typeChanged:boolean;
+ holdout?:readonly Pick<SafeEventDelta,'before'|'after'|'reason'>[];
+}):'MAP_FIELDS'|'REVIEW_HOLDOUT'|'SUPPORT'|undefined{
+ if(typeChanged)return 'MAP_FIELDS';
+ if(!originalPassed||!holdout?.length)return undefined;
+ return holdout.some(event=>event.before==='PASS'&&event.after!=='PASS'&&
+   event.reason==='EXTRACTION_NO_MATCH')?'SUPPORT':'REVIEW_HOLDOUT';
+}
 export interface BoundedRegressionReport {
   contract:'auto-parser.regression.v0.1';
   sourceCount:number;

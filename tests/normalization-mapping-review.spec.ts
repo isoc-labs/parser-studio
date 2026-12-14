@@ -36,7 +36,7 @@ test('beginner can review official Stellar mappings, compare output and correct 
   await expect(map).toContainText('Stellar field dictionary 7.0.xs');
   await verifyOfficialMappings(map,['srcip','dstport','action'],'first-time mapping review');
   await expect(map.getByLabel('Field mapping summary')).toContainText('Matched to Stellar3');
-  await expect(map.getByLabel('Field mapping checks')).toContainText('All current field mappings passed the sample checks');
+  await expect(map.getByLabel('Field mapping checks')).toContainText('Current mapping rules passed the checks applied to this sample');
   await expect(map.getByLabel('Field changes only')).toContainText('198.51.100.10');
   await expect(map.getByLabel('Field changes only')).toContainText('srcip');
 
@@ -56,10 +56,10 @@ test('beginner can review official Stellar mappings, compare output and correct 
   await expect(map.getByLabel('Field changes only').locator(':scope > div > strong:nth-of-type(2)').first()).toHaveText('not_a_stellar_field');
   await expect(map.getByLabel('Field mapping summary')).toContainText('Vendor fields retained');
   await expect(map.getByLabel('Field mapping checks'))
-    .toContainText('All current field mappings passed the sample checks');
+    .toContainText('Current mapping rules passed the checks applied to this sample');
 
   await firstTarget.fill(originalTarget);
-  await expect(map.getByLabel('Field mapping checks')).toContainText('All current field mappings passed the sample checks');
+  await expect(map.getByLabel('Field mapping checks')).toContainText('Current mapping rules passed the checks applied to this sample');
   await expect(map.getByRole('button',{name:'Create Parser'})).toBeEnabled();
 
   await map.getByRole('button',{name:'Choose Stellar field'}).first().click();
