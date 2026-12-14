@@ -1,4 +1,6 @@
+import {createHash} from 'node:crypto';
 import {test,expect} from '@playwright/test';
+import type {MultiPassBatchPreview} from '../src/guided/multipassPreviewClient';
 // All inputs authored for protocol behavior testing, not original customer logs.
 const msg='<134>1 2026-10-19T08:05:00Z host demo 42 evt - action=deny user="김민수"';
 const json='{"event_type":"alert","src_ip":"192.0.2.1","username":"김민수"}';
@@ -118,4 +120,35 @@ test('Journal export keeps addressing and trusted fields in their original entri
  await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
  await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
  await expect(page.getByRole('button',{name:'Create Parser',exact:true})).toHaveCount(0);
+});
+
+test('Journal timestamp-first LF export preserves records and the terminal delimiter',async({page})=>{
+ const first='__REALTIME_TIMESTAMP=1797253200000000\nMESSAGE=진행=완료 🌐\n_PID=19';
+ const second='_BOOT_ID=00000000000000000000000000000009\nMESSAGE=다음\t기록\n_PID=21';
+ const raw=first+'\n\n'+second+'\n\n';
+ const bytes=Buffer.from(raw,'utf8');
+ await page.goto('/');
+ await page.getByLabel('Auto Parser file upload').setInputFiles({name:'journal-terminal-lf.export',mimeType:'text/plain',buffer:bytes});
+ const pending=page.waitForResponse(r=>r.ok()&&r.url().endsWith('/api/v1/multipass/preview-batch'));
+ await page.getByRole('button',{name:'Analyze Logs',exact:true}).click();
+ const response=await pending,b:MultiPassBatchPreview=await response.json();
+ expect(response.request().postDataJSON().raw).toBe(raw);
+ expect(b).toMatchObject({eventCount:2,sourceBytes:bytes.length,sourceSha256:createHash('sha256').update(bytes).digest('hex'),nativeVerified:false,targetVerified:false});
+ expect(b.events.map(e=>bytes.subarray(e.startByte,e.endByte).toString())).toEqual([first,second]);
+ expect(b.separators.map(e=>[e.kind,e.startByte,e.endByte])).toEqual([
+  ['SOURCE_FRAMING',Buffer.byteLength(first),Buffer.byteLength(first)+2],
+  ['SOURCE_FRAMING',bytes.length-2,bytes.length],
+ ]);
+ expect(b.events.map(e=>e.preview.status)).toEqual(['PARTIAL','PARTIAL']);
+ expect(b.events.map(e=>e.preview.fields)).toEqual([
+  {__REALTIME_TIMESTAMP:'1797253200000000',MESSAGE:'진행=완료 🌐',_PID:'19'},
+  {_BOOT_ID:'00000000000000000000000000000009',MESSAGE:'다음\t기록',_PID:'21'},
+ ]);
+ for(const e of b.events){
+   const record=bytes.subarray(e.startByte,e.endByte);
+   for(const s of e.preview.spans)expect(record.subarray(s.startByte,s.endByte).toString()).toBe((e.preview.fields as Record<string,unknown>)[s.path]);
+ }
+ await expect(page.getByLabel('Beginner analysis summary')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Review Fields',exact:true})).toBeDisabled();
+ await expect(page.getByLabel('Generated parser files')).toHaveCount(0);
 });

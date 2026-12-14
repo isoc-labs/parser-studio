@@ -3085,6 +3085,11 @@
     },
     {
       "file": "tests/novice-transport-framing-20261019.spec.ts",
+      "title": "Journal timestamp-first LF export preserves records and the terminal delimiter",
+      "disposition": "REQUIRED"
+    },
+    {
+      "file": "tests/novice-transport-framing-20261019.spec.ts",
       "title": "Journal export keeps addressing and trusted fields in their original entries",
       "disposition": "REQUIRED"
     },
